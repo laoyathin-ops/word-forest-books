@@ -1,4 +1,4 @@
-/* 单词森林 · 本地版 —— 纯前端；词库可选从云端读取，进度只存本机 */
+/* 词林 · WORD FOREST —— 纯前端；词库可选从云端读取，进度只存本机 */
 (function () {
   'use strict';
 
@@ -701,7 +701,7 @@
   function renderBooks() {
     var books = allBooks();
     document.getElementById('view').innerHTML =
-      head('单词书', '挑一本开始，进度会存在这台电脑上',
+      head('单词书', '挑一本开始，进度会存在当前浏览器里',
         '<button class="btn primary" data-action="import">+ 新建词书</button>') +
       overviewHtml() +
       (books.length ? '' : '<div class="card section" style="margin-bottom:18px">书库现在是空的。正式词库让那个对话写进 <b>data/mybooks.js</b>，刷新网页就会自动出现；临时补词点下面「新建 / 导入词书」粘贴也行。想看示例可在「设置 → 数据」里恢复。</div>') +
@@ -998,7 +998,7 @@
       }).join('')
       : '<p class="tiny">还没有自建词书</p>';
     document.getElementById('view').innerHTML =
-      head('设置', '只影响这台电脑上的这个浏览器') +
+      head('设置', '只影响当前浏览器') +
       '<div class="card section"><h3>学习</h3><div class="desc">每天新词量与发音</div>' +
       '<div class="field"><label>每天新词量</label><input id="setDaily" type="number" min="1" max="200" value="' + S.settings.daily + '"></div>' +
       '<div class="spread" style="margin-bottom:10px"><span>显示新词时自动朗读</span><div class="seg">' +
@@ -1030,7 +1030,11 @@
       '<div class="card section"><h3>数据</h3><div class="desc">录入词书与内置示例都写在 data/ 下的 js 文件里，不属于浏览器数据，清空不会删文件。清空只清学习进度、统计与自建词书，并隐藏内置的 3 本示例词书；录入词书会保留。</div>' +
       '<div class="row wrap"><button class="btn danger" data-action="clearAll">清空全部学习数据与自建词书</button>' +
       '<button class="btn" data-action="toggleBuiltin">' + (S.hideBuiltin ? '恢复内置 3 本示例词书' : '隐藏内置 3 本示例词书') + '</button></div></div>' +
-      '<div class="card section"><h3>关于</h3><div class="desc">纯静态 H5，双击 index.html 即可运行。不发任何网络请求；词库读 data/ 下的本地文件，学习进度存 localStorage。</div></div>';
+      '<div class="card section"><h3>关于</h3>' +
+      '<div class="desc">词林（WORD FOREST），一个纯静态 H5 背单词工具。词库可自动从云端同步，学习进度只保存在当前浏览器。</div>' +
+      '<div class="voice-now" style="margin:0">' +
+      '<b>致谢与声明</b><br>本站的实现思路与交互方式参考了 <a href="https://wordforest.cn" target="_blank" rel="noopener">单词森林（wordforest.cn）</a>，在此向原作者表示感谢与致敬。本站为个人学习、非商业用途，与原作者及原站点无任何隶属或授权关系。若原作者认为本站内容涉及侵权，请联系作者，本站将立即删除相关内容并停止使用。' +
+      '</div></div>';
   }
   function render() {
     var r = route();
@@ -1168,7 +1172,7 @@
         if (eb) download('词库-' + eb.name + '.json', JSON.stringify({ name: eb.name, words: eb.words }, null, 2));
         break;
       }
-      case 'exportBackup': download('单词森林备份-' + today() + '.json', JSON.stringify(S, null, 2)); break;
+      case 'exportBackup': download('词林备份-' + today() + '.json', JSON.stringify(S, null, 2)); break;
       case 'restoreBackup': {
         var fi = document.createElement('input'); fi.type = 'file'; fi.accept = '.json';
         fi.onchange = function () {
