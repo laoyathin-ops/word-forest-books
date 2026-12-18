@@ -135,4 +135,58 @@ window.WF_MY_BOOKS_TEXT = `
 说明：单词表内无手写批注；正文处的划线与手指遮挡未计入。
 说明：第 233 页 22 条、第 234 页 10 条跨页接续，合成一本词书；第二页页码按连续页推定。
 说明：return 书上未印音标，按英式音标补；音标前标 ※ 者为补标。
+
+词库名称：第四单元 职业规划 4.1.1（第 55 页）
+| 序号 | 单词·词组 | 音标 | 词性 | 释义 |
+| --- | --- | --- | --- | --- |
+| 1 | transition | /trænˈzɪʃn/ | n. | 转型，过渡 |
+| 2 | intership | /ˈɪntɜːʃɪp/ | n. | 实习期 |
+| 3 | transfer | /trænsˈfɜː(r)/ | n. | 调动 |
+| 4 | entrepreneurial | /ˌɒntrəprəˈnɜːriəl/ | adj. | 创业企业 |
+| 5 | provision | /prəˈvɪʒn/ | n. | 提供 |
+| 6 | taster program | ※ /ˈteɪstə(r) ˈprəʊɡræm/ | 词组 | 样品试用计划 |
+| 7 | retention | /rɪˈtenʃn/ | n. | 保留 |
+| 8 | consultancy | /kənˈsʌltənsi/ | n. | 咨询公司，顾问工作 |
+| 9 | context | /ˈkɒntekst/ | n. | 背景 |
+| 10 | vocational | /vəʊˈkeɪʃənl/ | adj. | 职业的 |
+| 11 | redundancy | /rɪˈdʌndənsi/ | n. | 裁员 |
+| 12 | pre-retirement | ※ /ˌpriː rɪˈtaɪəmənt/ | 词组 | 退休前 |
+| 13 | career coaching | ※ /kəˈriːə(r) ˈkəʊtʃɪŋ/ | 词组 | 职业指导 |
+| 14 | outplacement | /aʊtˈpleɪsmənt/ | n. | 再就业 |
+| 15 | progression | /prəˈɡreʃn/ | n. | 逐步发展 |
+| 16 | practitioner | /prækˈtɪʃənə(r)/ | n. | 从业者 |
+
+说明：手写批注 job transfer、provide、retain maintain、consultant 顾问等未收录；正文段落未录入。
+说明：页码照片未拍到，按 4.2.1 所在第 56 页往前推定为第 55 页。
+说明：intership 拼写照书上印刷原文，未改成 internship；词组音标前 ※ 为补标。
+
+词库名称：第四单元 领导能力 4.2.1（第 56 页）
+| 序号 | 单词·词组 | 音标 | 词性 | 释义 |
+| --- | --- | --- | --- | --- |
+| 1 | supervisory | /ˌsuːpəˈvaɪzəri/ | adj. | 监督的 |
+| 2 | denote | /dɪˈnəʊt/ | vt. | 表示，指示 |
+| 3 | attribute | /əˈtrɪbjuːt/ | n. | 特质，属性 |
+| 4 | tackle | /ˈtækl/ | vt. | 处理 |
+| 5 | weather | /ˈweðə(r)/ | vt. | 经受住 |
+| 6 | take initiative | ※ /teɪk ɪˈnɪʃətɪv/ | 词组 | 积极主动 |
+| 7 | empowerment | /ɪmˈpaʊəmənt/ | n. | 授权，许可 |
+| 8 | gratify | /ˈɡrætɪfaɪ/ | vt. | 使满意，使满足 |
+| 9 | ethically | /ˈeθɪkli/ | adv. | 道德上地 |
+| 10 | tremendous | /trəˈmendəs/ | adj. | 极大的，巨大的 |
+| 11 | chain reaction = ripple effect | ※ /tʃeɪn riˈækʃn = ˈrɪpl ɪˈfekt/ | 词组 | 连锁反应 |
+| 12 | automatically | /ˌɔːtəˈmætɪkli/ | adv. | 自动地 |
+| 13 | maximize | /ˈmæksimaɪz/ | vt. | 最大化 |
+| 14 | align with | ※ /əˈlaɪn wɪð/ | 词组 | 与……结盟 |
+| 15 | cohesive | /kəʊˈhiːsɪv/ | adj. | 有凝聚力的 |
+| 16 | delegate | /ˈdelɪɡət/ | vt. | 授权，委派 |
+| 17 | bolster | /ˈbəʊlstə(r)/ | vt. | 增强，激励 |
+| 18 | figure out | ※ /ˈfɪɡəʊt aʊt/ | 词组 | 想出，弄明白 |
+| 19 | astonish | /əˈstɒnɪʃ/ | vt. | 使惊讶 |
+| 20 | sponsor | /ˈspɒnsə(r)/ | vi. | 赞助 |
+| 21 | morale | /məˈrɑːl/ | n. | 士气，斗志 |
+| 22 | consistently | /kənˈsɪstəntli/ | adv. | 一贯地 |
+
+说明：手写批注 supervise、attribute to、handle、ethic n.、对齐颗粒度、persistent continuous 未收录。
+说明：左栏 11 条、右栏 11 条，同一页两栏按书上顺序接排；词组音标前 ※ 为补标。
+说明：chain reaction = ripple effect 按书上印刷原文照抄，未拆成两条。
 `;
