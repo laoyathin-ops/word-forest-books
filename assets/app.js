@@ -1457,22 +1457,22 @@
       var restW = Math.max(30, slot + 2 * (pad - gap));
       // 高度相对「栏盒」（含 border）算，四边相对外框的间距才是同一个 gap，与外框圆角同心
       var restH = Math.max(26, H - gap * 2);
-      var liveW = restW * liveK;
-      var liveH = restH * liveK;
-      var liveR = restR * liveK;
+      // live 用「rest 基础尺寸 + 缩放系数 k」表达：胶囊的宽高/圆角始终是 rest 那套，
+      // 放大靠 transform: scale(k) 围绕自身中心 → 不会出现「左缘固定、右边长」的偏轴放大。
       return {
         centers: centers, n: centers.length, restW: restW,
         // 选中块始终以整条栏的中线为准上下居中（不是图标中心，图标偏上会把块顶出栏外）；
         // 静止：几乎撑满整格的圆角阴影块，上下与左右间隙一致；
-        // 液态：上下微溢的圆形玻璃透镜
-        midY: midY, midX: midX,
-        live: { w: liveW, h: liveH, r: liveR },
-        rest: { w: restW, h: restH, r: restR }
+        // 液态：同一形状放大 k 倍（scale）
+        midY: midY, midX: midX, liveK: liveK,
+        live: { w: restW, h: restH, r: restR, k: liveK },
+        rest: { w: restW, h: restH, r: restR, k: 1 }
       };
     }
     function isLive() { return tb.classList.contains('liquid'); }
     function tf(cx, cy, s, sx, sy) {
-      return 'translate3d(' + (cx - s.w / 2).toFixed(1) + 'px,' + (cy - s.h / 2).toFixed(1) + 'px,0) scale(' + (sx || 1).toFixed(3) + ',' + (sy || 1).toFixed(3) + ')';
+      var k = s.k || 1;
+      return 'translate3d(' + (cx - s.w / 2).toFixed(1) + 'px,' + (cy - s.h / 2).toFixed(1) + 'px,0) scale(' + ((sx || 1) * k).toFixed(3) + ',' + ((sy || 1) * k).toFixed(3) + ')';
     }
     function putLens(s, cx, cy, sx, sy) {
       lens.style.width = s.w + 'px';

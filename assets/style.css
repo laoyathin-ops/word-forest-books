@@ -10,6 +10,9 @@
   --glass:rgba(255,255,255,.03); --glass-tab:rgba(255,255,255,.015); --glass-tab-rest:rgba(255,255,255,.015);
   --glass-edge:rgba(255,255,255,.35); --glass-inner:rgba(255,255,255,.12);
   --glass-tint:rgba(47,107,79,.14);
+  /* tab 栏文字/图标的环境对比 halo：浅色主题用亮雾、深色主题用暗雾 */
+  --tab-halo-light:rgb(255,255,255);
+  --tab-halo-dark:rgba(8,14,11,.85);
   --ease:cubic-bezier(.32,.72,0,1); --spring:cubic-bezier(.2,1.12,.3,1);
   --ambient:
     radial-gradient(58% 42% at 8% -4%, rgba(104,196,144,.28), transparent 72%),
@@ -25,6 +28,7 @@ html[data-theme="dark"]{
   --glass:rgba(26,40,32,.06); --glass-tab:rgba(26,40,32,.04); --glass-tab-rest:rgba(26,40,32,.04);
   --glass-edge:rgba(255,255,255,.08); --glass-inner:rgba(255,255,255,.05);
   --glass-tint:rgba(108,191,141,.20);
+  --tab-halo-light:rgb(4,8,6);
   --ambient:
     radial-gradient(58% 42% at 8% -4%, rgba(72,166,116,.22), transparent 72%),
     radial-gradient(48% 38% at 92% 14%, rgba(78,130,180,.16), transparent 72%),
@@ -365,7 +369,12 @@ html[data-lg="on"] .modal-box{
     border:1px solid rgba(140,205,165,.13);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 10px rgba(108,191,141,.12),inset 0 -4px 10px rgba(15,38,26,.16);
     will-change:transform,width,height;
+    transform-origin:50% 50%;
+    /* 尺寸改用 scale 表达（围绕中心放大），过渡放在 transform 上，与栏的缩放同步 */
+    transition:transform .34s cubic-bezier(.22,.61,.36,1);
   }
+  /* 拖动时胶囊形变要跟手指逐帧变化，不能被尺寸过渡拖慢 */
+  .tabbar.dragging .tab-lens{transition:none}
   html[data-theme="light"] .tab-lens{
     background:rgba(47,107,79,.10);
     border-color:rgba(47,107,79,.16);
@@ -443,8 +452,14 @@ html[data-lg="on"] .modal-box{
   .tabbar.liquid .tab-lens::after{opacity:.4}
   .tabbar::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:1px;background:conic-gradient(from 0deg,rgba(255,120,160,.16),rgba(120,220,255,.14),rgba(255,230,140,.12),rgba(255,120,160,.16));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:.10;transition:opacity .42s var(--ease)}
   .tabbar.liquid::after{opacity:.42}
-  .tabbar button{position:relative;z-index:1;flex:1;border:0;background:none;color:var(--text);font-size:.64rem;letter-spacing:.01em;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;border-radius:20px;transition:color .22s ease,transform .26s var(--spring)}
-  .tabbar button .ico{width:20px;height:20px;transition:color .3s ease,transform .3s var(--spring),stroke-width .3s ease}
+  /* 对比度自适应（参考 iOS vibrancy）：不论背后是白卡还是绿按钮，文字/图标都靠一圈柔和 halo 托出来，
+     透明度保持不变。浅色主题用亮 halo，深色主题用暗 halo。 */
+  .tabbar button{position:relative;z-index:1;flex:1;border:0;background:none;color:var(--text);font-size:.64rem;letter-spacing:.01em;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;border-radius:20px;transition:color .22s ease,transform .26s var(--spring);
+    text-shadow:0 0 10px var(--tab-halo-light),0 0 4px var(--tab-halo-light),0 0 2px var(--tab-halo-light);
+  }
+  .tabbar button .ico{width:20px;height:20px;transition:color .3s ease,transform .3s var(--spring),stroke-width .3s ease;
+    filter:drop-shadow(0 0 7px var(--tab-halo-light)) drop-shadow(0 0 4px var(--tab-halo-light)) drop-shadow(0 0 2px var(--tab-halo-light));
+  }
   .tabbar button.on{color:var(--brand);font-weight:600;background:none;box-shadow:none}
   .tabbar button.on .ico{color:var(--brand);stroke-width:2.15;transform:scale(1.06)}
   .tabbar button.drop-over{color:var(--brand)}
