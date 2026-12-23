@@ -11,13 +11,32 @@
   var INTERVALS = [1, 2, 4, 7, 15, 30, 60, 120]; // 艾宾浩斯间隔（天）
   var MASTER = 6;                                 // stage >= 6 视为已掌握
   var NAV = [
-    { h: '#/books', t: '书库', i: '▤' },
-    { h: '#/study', t: '学习', i: '✦' },
-    { h: '#/dictation', t: '听写', i: '⌨' },
-    { h: '#/review', t: '复习', i: '↻' },
-    { h: '#/stats', t: '统计', i: '▥' },
-    { h: '#/settings', t: '设置', i: '⚙' }
+    { h: '#/books', t: '书库', i: 'books' },
+    { h: '#/study', t: '学习', i: 'study' },
+    { h: '#/dictation', t: '听写', i: 'dictation' },
+    { h: '#/review', t: '复习', i: 'review' },
+    { h: '#/stats', t: '统计', i: 'stats' },
+    { h: '#/settings', t: '设置', i: 'settings' }
   ];
+  // 统一内联 SVG 图标：24x24 网格、1.85 线宽、圆头圆角，跟随文字色；不依赖字体或外部图标库
+  var ICONS = {
+    books: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 7h7"/>',
+    study: '<path d="m12 2 2.2 6.1L20.5 10l-6.3 1.9L12 18l-2.2-6.1L3.5 10l6.3-1.9L12 2z"/><path d="m19 16 .6 1.6 1.6.6-1.6.6L19 20.4l-.6-1.6-1.6-.6 1.6-.6L19 16z"/>',
+    dictation: '<rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8"/>',
+    review: '<path d="M3 12a9 9 0 0 1 15.4-6.4L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.4 6.4L3 16"/><path d="M3 21v-5h5"/>',
+    stats: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.08A1.7 1.7 0 0 0 8.9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.08A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 8.9 4.6h.08A1.7 1.7 0 0 0 10 3.04V3a2 2 0 1 1 4 0v.08A1.7 1.7 0 0 0 15.1 4.6a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 8.9v.08A1.7 1.7 0 0 0 20.96 10H21a2 2 0 1 1 0 4h-.08a1.7 1.7 0 0 0-1.52 1z"/>',
+    theme: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/>',
+    sound: '<path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>',
+    back: '<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    check: '<path d="m5 13 4 4L19 7"/>',
+    cross: '<path d="M18 6 6 18M6 6l12 12"/>',
+    spark: '<path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4L12 2z"/>'
+  };
+  function ico(n, cls) {
+    return '<svg class="ico' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[n] || ICONS.spark) + '</svg>';
+  }
 
   // 给「识别课文照片单词表」那个对话的录入指令，网页内可一键复制；与 词库导入规范.md 保持一致
   var HANDOFF_PROMPT = [
@@ -449,6 +468,13 @@
     dict.lastAccent = ac;
     dict.accent = ac === 'us' ? 'gb' : 'us';
     updateDictAccentUI();
+    // 点发音不该打断拼写：保持输入框焦点
+    if (!dict.checked) {
+      var el = document.getElementById('dictInput');
+      if (el && document.activeElement !== el) {
+        try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
+      }
+    }
   }
   // 只更新口音提示，不重建整页（否则输入框内容和焦点会丢）
   function updateDictAccentUI() {
@@ -668,7 +694,7 @@
       return '<button data-action="go" data-hash="' + n.h + '" class="' + (n.h === '#/' + cur ? 'on' : '') + '">' + n.t + '</button>';
     }).join('');
     document.getElementById('tabbar').innerHTML = NAV.map(function (n) {
-      return '<button data-action="go" data-hash="' + n.h + '" class="' + (n.h === '#/' + cur ? 'on' : '') + '"><i>' + n.i + '</i>' + n.t + '</button>';
+      return '<button data-action="go" data-hash="' + n.h + '" class="' + (n.h === '#/' + cur ? 'on' : '') + '">' + ico(n.i) + '<span>' + n.t + '</span></button>';
     }).join('');
   }
   function head(title, desc, right) {
@@ -702,11 +728,11 @@
     var books = allBooks();
     document.getElementById('view').innerHTML =
       head('单词书', '挑一本开始，进度会存在当前浏览器里',
-        '<button class="btn primary" data-action="import">+ 新建词书</button>') +
+        '<button class="btn primary" data-action="import">' + ico('plus') + '新建词书</button>') +
       overviewHtml() +
       (books.length ? '' : '<div class="card section" style="margin-bottom:18px">书库现在是空的。正式词库让那个对话写进 <b>data/mybooks.js</b>，刷新网页就会自动出现；临时补词点下面「新建 / 导入词书」粘贴也行。想看示例可在「设置 → 数据」里恢复。</div>') +
       '<div class="books-grid">' + books.map(bookCard).join('') +
-      '<button class="book-card card-add" data-action="import"><span class="plus">＋</span><span>新建 / 导入词书</span></button>' +
+      '<button class="book-card card-add" data-action="import">' + ico('plus', 'xl') + '<span>新建 / 导入词书</span></button>' +
       '</div>';
   }
   function renderBookDetail(id) {
@@ -734,12 +760,12 @@
         '<div class="ph">' + esc(w.ph || '—') + '</div>' +
         '<div class="pos">' + esc(w.pos || '') + '</div>' +
         '<div class="cn">' + esc(w.m) + '</div>' +
-        '<div class="row wact"><button class="spk" data-action="speak" data-i="' + x.i + '" title="朗读">♪</button>' + stt + '</div></div>';
+        '<div class="row wact"><button class="spk" data-action="speak" data-i="' + x.i + '" title="朗读">' + ico('sound') + '</button>' + stt + '</div></div>';
     }).join('');
     document.getElementById('view').innerHTML =
       head(b.name, b.subtitle + ' · 共 ' + st.total + ' 词 · 已掌握 ' + st.mastered + '（' + st.pct + '%）',
-        '<button class="btn" data-action="go" data-hash="#/books">← 返回书库</button>' +
-        '<button class="btn" data-action="startDictBook" data-id="' + esc(b.id) + '">⌨ 听写这本</button>' +
+        '<button class="btn" data-action="go" data-hash="#/books">' + ico('back') + '返回书库</button>' +
+        '<button class="btn" data-action="startDictBook" data-id="' + esc(b.id) + '">' + ico('dictation') + '听写这本</button>' +
         '<button class="btn primary" data-action="startNew" data-id="' + esc(b.id) + '">开始学习</button>') +
       '<div class="toolbar"><div class="search"><input id="q" placeholder="搜索单词或释义" value="' + esc(ui.q) + '"></div>' +
       '<button class="btn" data-action="exportBook" data-id="' + esc(b.id) + '">导出这本</button></div>' +
@@ -774,8 +800,8 @@
         '<div class="acts"><button class="a0" data-action="rate" data-l="0"' + (session.revealed ? '' : ' disabled') + '>不认识 1</button>' +
         '<button class="a1" data-action="rate" data-l="1"' + (session.revealed ? '' : ' disabled') + '>模糊 2</button>' +
         '<button class="a2" data-action="rate" data-l="2"' + (session.revealed ? '' : ' disabled') + '>认识 3</button></div>' +
-        '<div class="study-tools"><button class="btn sm" data-action="speakAccent" data-accent="us">♪ 美音</button>' +
-        '<button class="btn sm" data-action="speakAccent" data-accent="gb">♪ 英音</button>' +
+        '<div class="study-tools"><button class="btn sm" data-action="speakAccent" data-accent="us">' + ico('sound') + '美音</button>' +
+        '<button class="btn sm" data-action="speakAccent" data-accent="gb">' + ico('sound') + '英音</button>' +
         '<button class="btn sm" data-action="flip">翻面</button>' +
         '<button class="btn sm" data-action="autoSpeak">自动发音：' + (S.settings.autoSpeak ? '开' : '关') + '</button></div>' +
         '<div class="keys"><kbd>空格</kbd>翻面　<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd>评级　<kbd>S</kbd>朗读　<kbd>Esc</kbd>退出</div>' +
@@ -784,7 +810,7 @@
     }
     if (session) {
       var d = session.done;
-      v.innerHTML = '<div class="study-wrap card summary"><div class="emoji">◈</div>' +
+      v.innerHTML = '<div class="study-wrap card summary"><div class="emoji">' + ico('spark', 'xl') + '</div>' +
         '<h2>这一轮完成</h2><div class="muted">' + (session.mode === 'review' ? '复习' : '新学') + ' ' + session.idx + ' 词</div>' +
         '<div class="nums"><div><b>' + d[2] + '</b><span class="tiny">认识</span></div>' +
         '<div><b>' + d[1] + '</b><span class="tiny">模糊</span></div>' +
@@ -827,7 +853,7 @@
     if (dict && dict.idx < dict.queue.length) {
       var w = dict.queue[dict.idx].w, b = bookById(dict.bookId);
       var total = dict.queue.length, pct = Math.round(dict.idx / total * 100);
-      var playBtn = '<button class="dict-play" data-action="dictSpeak" title="点一下读美音，再点一下读英音"><span>♪</span><small>点读 ' + esc(accentName(dict.accent)) + '</small></button>' +
+      var playBtn = '<button class="dict-play" data-action="dictSpeak" title="点一下读美音，再点一下读英音">' + ico('sound', 'xl') + '<small>点读 ' + esc(accentName(dict.accent)) + '</small></button>' +
         '<div id="dictAccentNote" class="dict-accent-note">' +
         (dict.lastAccent ? '刚才读的是' + esc(accentName(dict.lastAccent)) : '点一下读美音，再点一下读英音') + '</div>';
       var hintLabels = ['提示 1：首字母', '提示 2：中文释义', '提示已用完'];
@@ -843,14 +869,14 @@
       var resultHtml = '';
       if (dict.checked) {
         resultHtml = '<div class="dict-result ' + (dict.ok ? 'ok' : 'bad') + '">' +
-          '<div class="dict-verdict">' + (dict.ok ? '✓ 拼对了' : '✗ 拼错了') + '</div>' +
+          '<div class="dict-verdict">' + ico(dict.ok ? 'check' : 'cross') + (dict.ok ? '拼对了' : '拼错了') + '</div>' +
           '<div class="dict-correct">正确答案：<b>' + esc(w.w) + '</b>' +
           (w.ph ? ' <span class="muted">' + esc(w.ph) + '</span>' : '') + '</div>' +
           ((w.pos || w.m) ? '<div class="tiny">' + esc(w.pos || '') + ' ' + esc(w.m || '') + '</div>' : '') +
           '<div class="dict-diff"><div class="tiny">你的拼写（逐字对比）</div><div class="dict-chars">' + diffHtml(w.w, dict.input) + '</div>' +
           '<div class="tiny" style="margin-top:6px">红色＝拼错 / 多打　橙色＝漏打　绿色＝正确</div></div>' +
           '<div class="row wrap" style="justify-content:center;margin-top:14px">' +
-          '<button class="btn sm" data-action="dictSpeak">♪ 再听一次</button>' +
+          '<button class="btn sm" data-action="dictSpeak">' + ico('sound') + '再听一次</button>' +
           '<button class="btn primary" data-action="dictNext">' + (dict.idx + 1 >= total ? '看结果' : '下一词 →') + '</button></div>' +
           '<div class="keys" style="margin-top:10px">再按一次 <kbd>Enter</kbd> ' + (dict.idx + 1 >= total ? '看结果' : '进入下一词') + '　<kbd>Alt</kbd>+<kbd>S</kbd>重听</div></div>';
       }
@@ -868,13 +894,13 @@
       var rate = Math.round(dict.correct / Math.max(1, dict.queue.length) * 100);
       var wrongRows = dict.wrongList.map(function (x, i) {
         return '<div class="review-item"><div class="en">' + esc(x.w) + '</div><div class="cn">' + esc(x.m || '') + '</div>' +
-          '<button class="spk" data-action="dictWrongSpeak" data-i="' + i + '">♪</button></div>';
+          '<button class="spk" data-action="dictWrongSpeak" data-i="' + i + '">' + ico('sound') + '</button></div>';
       }).join('');
       v.innerHTML = head('这一轮听写完成', '正确率 ' + rate + '%（' + dict.correct + ' / ' + dict.queue.length + '）') +
-        '<div class="card summary"><div class="emoji">' + (rate >= 80 ? '◈' : '↻') + '</div><h2>' + rate + '%</h2>' +
+        '<div class="card summary"><div class="emoji">' + ico(rate >= 80 ? 'spark' : 'review', 'xl') + '</div><h2>' + rate + '%</h2>' +
         '<div class="muted">对 ' + dict.correct + ' 词 · 错 ' + dict.wrong + ' 词</div>' +
         (wrongRows ? '<div class="card" style="margin-top:18px;text-align:left;box-shadow:none">' +
-          '<div style="padding:10px 16px"><b style="font-size:13px">本轮错词（点 ♪ 重听）</b>' +
+          '<div style="padding:10px 16px"><b style="font-size:13px">本轮错词（点喇叭重听）</b>' +
           '<div class="tiny" style="margin-top:2px">已记入这本词书的错词本，可在范围里选「错词本」专练</div></div>' + wrongRows + '</div>'
           : '<p class="tiny" style="margin-top:16px">全对，一个错的都没有</p>') +
         '<div class="row" style="justify-content:center;flex-wrap:wrap;margin-top:18px">' +
@@ -920,12 +946,12 @@
         '<div class="cn">' + esc(x.w.m) + '</div>' +
         '<span class="tag">Lv.' + (x.p.stage || 0) + '</span>' +
         '<span class="due">' + esc(x.p.due) + '</span>' +
-        '<button class="spk" data-action="speakReview" data-i="' + i + '">♪</button></div>';
+        '<button class="spk" data-action="speakReview" data-i="' + i + '">' + ico('sound') + '</button></div>';
     }).join('');
     document.getElementById('view').innerHTML =
       head('复习计划', '按艾宾浩斯遗忘曲线排期 · 间隔 1 / 2 / 4 / 7 / 15 / 30 / 60 / 120 天',
         '<button class="btn primary" data-action="startReview"' + (list.length ? '' : ' disabled') + '>开始复习（' + list.length + '）</button>') +
-      '<div class="card">' + (rows || '<div class="empty"><span class="big">◈</span>今天没有到期的词，先去学点新词吧</div>') + '</div>' +
+      '<div class="card">' + (rows || '<div class="empty"><span class="big">' + ico('spark', 'xl') + '</span>今天没有到期的词，先去学点新词吧</div>') + '</div>' +
       '<p class="tiny" style="margin-top:14px">规则：点「认识」升级到下一档间隔；「模糊」明天再见；「不认识」归零并在本轮队尾重现。升到 Lv.6 算已掌握，不再进入复习。</p>';
   }
   function renderStats() {
@@ -1011,9 +1037,9 @@
       '<div class="card section"><h3>朗读语音</h3><div class="desc">Edge 阅读器那批在线自然语音，网页可以直接调用；只在点朗读时才联网，词库与进度仍在本机</div>' +
       '<div class="voice-now">当前英音：<b>' + voiceState('gb') + '</b><br>当前美音：<b>' + voiceState('us') + '</b><br><span class="tiny">' + voiceNote + '</span></div>' +
       '<div class="field"><label>英音模型（en-GB）</label><select id="setVoiceGB">' + voiceOptions('gb') + '</select>' +
-      '<button class="btn sm" data-action="tryVoice" data-accent="gb" style="margin-top:8px">♪ 试听英音</button></div>' +
+      '<button class="btn sm" data-action="tryVoice" data-accent="gb" style="margin-top:8px">' + ico('sound') + '试听英音</button></div>' +
       '<div class="field"><label>美音模型（en-US）</label><select id="setVoiceUS">' + voiceOptions('us') + '</select>' +
-      '<button class="btn sm" data-action="tryVoice" data-accent="us" style="margin-top:8px">♪ 试听美音</button></div>' +
+      '<button class="btn sm" data-action="tryVoice" data-accent="us" style="margin-top:8px">' + ico('sound') + '试听美音</button></div>' +
       '<div class="field"><label>语速 <span id="rateVal" class="tiny">' + rateVal.toFixed(2) + '</span>（两种口音共用）</label>' +
       '<input id="setRate" type="range" min="0.6" max="1.2" step="0.02" value="' + rateVal + '"></div>' +
       '<div class="row wrap"><button class="btn primary" data-action="saveSettings">保存语音设置</button></div>' +
@@ -1021,7 +1047,7 @@
       '<div class="card section"><h3>词库</h3><div class="desc">本机录入写在 data/mybooks.js；分发给朋友时网页会自动从云端读同一份词库。同名以本机为准；自建词书存在浏览器里，可导出备份</div>' +
       '<div class="pl spread"><span>本机录入 <span class="tiny">data/mybooks.js</span></span><span class="tiny">' + fbState + '</span></div>' +
       cloudRow +
-      '<div class="row wrap"><button class="btn primary" data-action="import">+ 新建 / 导入词书</button>' +
+      '<div class="row wrap"><button class="btn primary" data-action="import">' + ico('plus') + '新建 / 导入词书</button>' +
       '<button class="btn" data-action="spec">导入规范 / 复制指令</button>' +
       '<button class="btn" data-action="exportBackup">导出全部备份</button>' +
       '<button class="btn" data-action="restoreBackup">恢复备份</button></div>' +
@@ -1054,6 +1080,13 @@
   }
 
   /* ---------------- 事件 ---------------- */
+  // 听写页点发音/提示按钮时不抢输入框焦点（按下阶段就拦住，避免先失焦再抢回）
+  document.addEventListener('mousedown', function (e) {
+    var t = e.target.closest('[data-action]');
+    if (t && (t.getAttribute('data-action') === 'dictSpeak' || t.getAttribute('data-action') === 'dictHint')) {
+      e.preventDefault();
+    }
+  });
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-action]');
     if (!t) {
@@ -1257,6 +1290,17 @@
     else if (e.key.toLowerCase() === 's') speak(session.queue[session.idx].w.w, 'gb');
     else if (e.key === 'Escape') { session = null; go('#/books'); }
   });
+  // 仅 Chromium 系支持 backdrop-filter 内联 SVG 折射；Safari / Firefox 自动降级为毛玻璃
+  if (/Chrome\/|Chromium\/|Edg\//.test(navigator.userAgent || '')) {
+    document.documentElement.setAttribute('data-lg', 'on');
+  }
+  document.getElementById('brandMark').innerHTML = ico('spark');
+  document.getElementById('themeBtn').innerHTML = ico('theme');
+  // 移动端悬浮标签栏：滚动时轻微收窄，把空间让给内容
+  window.addEventListener('scroll', function () {
+    var tb = document.getElementById('tabbar');
+    if (tb) tb.classList.toggle('compact', (window.scrollY || 0) > 60);
+  }, { passive: true });
   window.addEventListener('hashchange', render);
   if ('speechSynthesis' in window && window.speechSynthesis.addEventListener) {
     window.speechSynthesis.addEventListener('voiceschanged', function () {
