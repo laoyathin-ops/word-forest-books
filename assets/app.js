@@ -10,14 +10,16 @@
   window.WF_LOCAL_BOOKS_TEXT = window.WF_MY_BOOKS_TEXT || '';
   var INTERVALS = [1, 2, 4, 7, 15, 30, 60, 120]; // 艾宾浩斯间隔（天）
   var MASTER = 6;                                 // stage >= 6 视为已掌握
+  // 手机端底部胶囊栏只放 5 个高频入口；「设置」挪到顶栏主题按钮旁边（桌面端顶栏导航仍保留设置）
   var NAV = [
     { h: '#/books', t: '书库', i: 'books' },
     { h: '#/study', t: '学习', i: 'study' },
     { h: '#/dictation', t: '听写', i: 'dictation' },
     { h: '#/review', t: '复习', i: 'review' },
-    { h: '#/stats', t: '统计', i: 'stats' },
-    { h: '#/settings', t: '设置', i: 'settings' }
+    { h: '#/stats', t: '统计', i: 'stats' }
   ];
+  // 顶栏左侧导航（桌面端显示）用完整列表，含设置
+  var TOPNAV = NAV.concat([{ h: '#/settings', t: '设置', i: 'settings' }]);
   var dropletController = null;
   var tabSuppressClick = false;
   // 统一内联 SVG 图标：24x24 网格、1.85 线宽、圆头圆角，跟随文字色；不依赖字体或外部图标库
@@ -692,7 +694,7 @@
   }
   function renderNav() {
     var cur = route().name === 'book' ? 'books' : route().name;
-    document.getElementById('nav').innerHTML = NAV.map(function (n) {
+    document.getElementById('nav').innerHTML = TOPNAV.map(function (n) {
       return '<button data-action="go" data-hash="' + n.h + '" class="' + (n.h === '#/' + cur ? 'on' : '') + '">' + n.t + '</button>';
     }).join('');
     var tb = document.getElementById('tabbar');
@@ -1116,6 +1118,7 @@
     switch (a) {
       case 'go': {
         var hash = t.getAttribute('data-hash');
+        // 顶栏「设置」按钮（非标签栏入口）不触发透镜滑动
         if (dropletController && t.closest('#tabbar')) {
           for (var ti = 0; ti < NAV.length; ti++) if (NAV[ti].h === hash) { dropletController.slideTo(ti); break; }
         }
@@ -1329,10 +1332,24 @@
   }
   document.getElementById('brandMark').innerHTML = ico('spark');
   document.getElementById('themeBtn').innerHTML = ico('theme');
+  var sBtn = document.getElementById('settingsBtn');
+  if (sBtn) sBtn.innerHTML = ico('settings');
   // 移动端悬浮标签栏：滚动时轻微收窄，把空间让给内容
   window.addEventListener('scroll', function () {
     var tb = document.getElementById('tabbar');
-    if (tb) tb.classList.toggle('compact', (window.scrollY || 0) > 60);
+    if (!tb) return;
+    var was = tb.classList.contains('compact');
+    var now = (window.scrollY || 0) > 60;
+    tb.classList.toggle('compact', now);
+    // 紧凑态改变了栏的内边距/缩放，胶囊必须按新几何重排，否则会和图标错位
+    if (was !== now && dropletController) {
+      // 等布局落定（class 切换后的样式生效）再重排
+      requestAnimationFrame(function () {
+        var on = -1, bs = tb.querySelectorAll('button');
+        for (var i = 0; i < bs.length; i++) if (bs[i].classList.contains('on')) { on = i; break; }
+        if (on >= 0) dropletController.sync(on);
+      });
+    }
   }, { passive: true });
   // 移动端按压反馈：iOS Safari 对普通按钮的 :active 默认不触发，
   // 且系统 tap 高亮已关闭，这里用 pointer 事件显式打 .is-pressed
@@ -1396,22 +1413,61 @@
     }
     function bs() { return tb.querySelectorAll('button'); }
     function metrics() {
+      // 液态态下整条栏被 scale(1.07) 放大：getBoundingClientRect 拿到的是放大后的值。
+      // 所有几何统一换算成「静止(scale=1)基准」，否则尺寸和位置会随放大漂移、对不上。
       var r = tb.getBoundingClientRect();
       var cs = getComputedStyle(tb);
+      // 用未受 transform 影响的布局尺寸（offsetWidth/offsetHeight）与真实缩放系数换算，
+      // 过渡中途（sx 是中间值）也能得到同一个「静止基准」，不会时而大时而小
+      var sx = 1, mtx = cs.transform;
+      if (mtx && mtx !== 'none') {
+        var mm = mtx.match(/matrix\(([^)]+)\)/);
+        if (mm) sx = parseFloat(mm[1].split(',')[0]) || 1;
+      }
+      var W = tb.offsetWidth, H = tb.offsetHeight;
       var bl = parseFloat(cs.borderLeftWidth) || 1, bt = parseFloat(cs.borderTopWidth) || 1;
       var buttons = bs(), centers = [];
       for (var i = 0; i < buttons.length; i++) {
         var ico = buttons[i].querySelector('.ico');
         var ir = (ico || buttons[i]).getBoundingClientRect();
-        centers.push({ x: ir.left - r.left - bl + ir.width / 2, y: ir.top - r.top - bt + ir.height / 2 });
+        centers.push({ x: (ir.left - r.left) / sx - bl + ir.width / sx / 2, y: (ir.top - r.top) / sx - bt + ir.height / sx / 2 });
       }
-      var slot = centers.length > 1 ? Math.abs(centers[1].x - centers[0].x) : r.width / (centers.length || 1);
-      var live = (r.height - bt * 2) * 1.14;
+      var slot = centers.length > 1 ? Math.abs(centers[1].x - centers[0].x) : W / (centers.length || 1);
+      // 液态玻璃：把「选中块」这个形状整体放大（按同一比例缩放宽高与圆角），
+      // 所以静止是小胶囊、触摸时变成同样形状的大胶囊。
+      // 放大后与栏的间隙反而要「更小」——所以倍数放大到 1.34，胶囊几乎撑满栏
+      var liveK = 1.34;
+      // 选中块 = 外层胶囊「整体缩小一圈」：同一套圆角逻辑（圆角 = 高度的一半，等比缩小后自然一致）
+      var pad = parseFloat(cs.paddingLeft) || 7;
+      // 间距比内边距再收紧一点（同心圆的环宽）
+      var gap = Math.max(3, pad - 2);
+      var midY = (H - bt * 2) / 2;
+      var midX = (W - bl * 2) / 2;
+      // 同心圆（选中块与外框弧线平行、间距处处相等）：
+      // 选中块圆角 = 外框圆角 - 间距；且块的左上/左下圆心必须与外框圆心重合 →
+      // 外框圆心相对其盒 = (outerR, outerR)；块的中心由图标决定（第1格图标中心距内边 = pad + slot/2），
+      // 于是块宽 w 需满足 left(=中心 - w/2) = gap → w = 2*(中心 - gap)。
+      var outerR = parseFloat(cs.borderTopLeftRadius) || 30;
+      var restR = Math.max(0, outerR - gap);
+      var firstCenter = centers.length ? centers[0].x + bl : pad + slot / 2;
+      // 每格都按「该格图标中心到栏边的对称距离」定宽：第 1/末格贴边，中间格用 slot。
+      // 用统一宽会导致最右一格（中心距右内边更近）错位，所以按「到最近栏边的距离」逐格计算。
+      // 每格对称：格中心距栏内边 near = pad + slot/2；块半宽 = near - gap → 宽 = 2*pad + slot - 2*gap。
+      // 五格完全一致（同一 slot），所以不需要逐格算。
+      var restW = Math.max(30, slot + 2 * (pad - gap));
+      // 高度相对「栏盒」（含 border）算，四边相对外框的间距才是同一个 gap，与外框圆角同心
+      var restH = Math.max(26, H - gap * 2);
+      var liveW = restW * liveK;
+      var liveH = restH * liveK;
+      var liveR = restR * liveK;
       return {
-        centers: centers, n: centers.length,
-        // 静止：完全收在栏内的圆角阴影块；液态：上下微溢的圆形玻璃透镜
-        live: { w: live, h: live },
-        rest: { w: Math.max(30, slot - 10), h: Math.max(26, r.height - bt * 2 - 14) }
+        centers: centers, n: centers.length, restW: restW,
+        // 选中块始终以整条栏的中线为准上下居中（不是图标中心，图标偏上会把块顶出栏外）；
+        // 静止：几乎撑满整格的圆角阴影块，上下与左右间隙一致；
+        // 液态：上下微溢的圆形玻璃透镜
+        midY: midY, midX: midX,
+        live: { w: liveW, h: liveH, r: liveR },
+        rest: { w: restW, h: restH, r: restR }
       };
     }
     function isLive() { return tb.classList.contains('liquid'); }
@@ -1421,10 +1477,11 @@
     function putLens(s, cx, cy, sx, sy) {
       lens.style.width = s.w + 'px';
       lens.style.height = s.h + 'px';
+      if (s.r) lens.style.borderRadius = s.r + 'px';
       lens.style.transform = tf(cx, cy, s, sx, sy);
     }
     // 按当前状态把透镜放到某个 tab 中心；尺寸差异交给 CSS 过渡
-    function rest(m, c) { putLens(isLive() ? m.live : m.rest, c.x, c.y + (isLive() ? 6 : 0), 1, 1); }
+    function rest(m, c) { putLens(isLive() ? m.live : m.rest, c.x, m.midY, 1, 1); }
     function setActive(idx) {
       var buttons = bs();
       for (var i = 0; i < buttons.length; i++) {
@@ -1445,7 +1502,7 @@
       if (!isLive()) {
         tb.classList.add('liquid');
         var m = metrics(), c = m.centers[curIdx];
-        if (c) putLens(m.live, c.x, c.y + 6, 1, 1);
+        if (c) putLens(m.live, c.x, m.midY, 1, 1);
       }
       refractTo(baseScale, liveLens, 240);
     }
@@ -1456,27 +1513,32 @@
         if ((drag || animating) && n < 12) { deactivate(120, n + 1); return; }
         tb.classList.remove('liquid');
         var m = metrics(), c = m.centers[curIdx];
-        if (c) putLens(m.rest, c.x, c.y, 1, 1);
+        if (c) putLens(m.rest, c.x, m.midY, 1, 1);
         refractTo(baseScale, 0, 380);
       }, delay == null ? 420 : delay);
     }
     // 弹性「duang」：透镜滑行 → 过冲拉长 → 压扁回弹；选中态靠图标/文字变色，不叠圆底
     function springTo(m, fromX, fromY, toIdx) {
       cancelAnims();
-      activate();
+      clearTimeout(liquidTimer);
       var c = m.centers[toIdx];
       if (!c) return;
-      var s = m.live, ly = c.y + 6;
-      var over = c.x + Math.max(-14, Math.min(14, (c.x - fromX) * 0.16));
+      // 触摸/点击切换的弹性动画期间必须是液态玻璃：栏放大 + 圆形透镜 + 折射
+      if (!isLive()) tb.classList.add('liquid');
+      m = metrics();
+      c = m.centers[toIdx] || c;
+      var s = m.live, ly = m.midY;
+      var over = c.x + Math.max(-12, Math.min(12, (c.x - fromX) * 0.16));
       setActive(toIdx);
       // 先把内联样式落到最终位置：动画无 fill，结束回落时不会有一帧跳变
       putLens(s, c.x, ly, 1, 1);
-      if (!lens.animate || reduceMotion) { deactivate(320); return; }
+      refractTo(baseScale, liveLens, 220);
+      if (!lens.animate || reduceMotion) { deactivate(260); return; }
       animating = true;
       var frames = [
         { transform: tf(fromX, fromY, s, 1, 1) },
-        { transform: tf(over, ly, s, 1.13, .91), offset: .55 },
-        { transform: tf(c.x, ly, s, .95, 1.04), offset: .8 },
+        { transform: tf(over, ly, s, 1.09, .93), offset: .55 },
+        { transform: tf(c.x, ly, s, .97, 1.03), offset: .8 },
         { transform: tf(c.x, ly, s, 1, 1) }
       ];
       var a = lens.animate(frames, { duration: 480, easing: 'cubic-bezier(.22,.75,.3,1)' });
@@ -1486,13 +1548,12 @@
       function finishSpring() {
         if (done || anims.indexOf(a) === -1) return;
         done = true;
-        // 先把内联样式落到当前状态的正确值，再取消动画，避免残留动画覆盖定位
+        // 先把内联样式落到液态态的终点位置，再取消动画
         var mm = metrics(), cc = mm.centers[curIdx];
-        if (cc) putLens(isLive() ? mm.live : mm.rest, cc.x, cc.y + (isLive() ? 6 : 0), 1, 1);
+        if (cc) putLens(mm.live, cc.x, mm.midY, 1, 1);
         try { if (a.playState !== 'finished') a.cancel(); } catch (err) {}
         animating = false; anims = [];
         deactivate(180);
-        refractTo(baseScale, liveLens, 260);
       }
       a.onfinish = finishSpring;
       setTimeout(finishSpring, 640);
@@ -1508,9 +1569,17 @@
       sync: sync,
       slideTo: function (idx) {
         if (drag || !lens || idx === curIdx || getComputedStyle(tb).display === 'none') return;
+        // 点击切换前先取消待执行的 deactivate（否则它会在动画中把液态态摘掉，
+        // 把透镜尺寸改回静止块，和仍在跑的动画叠加成错位双形状）
+        clearTimeout(liquidTimer);
+        // 切页会把页面滚回顶部、compact 随之消失；先摘掉它，避免「按 0.96 算尺寸、下一帧变 1.07」
+        // 这种基准不一致导致的先大后正（错位一帧）
+        tb.classList.remove('compact');
+        // 先把液态态点亮（栏放大到 1.07），再在同一坐标系量起点/终点
+        activate();
         var m = metrics(), from = m.centers[curIdx];
         if (!from) return;
-        springTo(m, from.x, from.y + 6, idx);
+        springTo(m, from.x, m.midY, idx);
       }
     };
     tb.addEventListener('pointerdown', function (e) {
@@ -1520,13 +1589,15 @@
       var buttons = bs(), idx = -1;
       for (var i = 0; i < buttons.length; i++) if (buttons[i] === btn) { idx = i; break; }
       if (idx < 0) return;
-      var m = metrics(), c = m.centers[curIdx] || m.centers[idx];
+      // 先点亮液态态（栏放大到 1.07），再在同一坐标系里量图标中心；
+      // 否则 drag 坐标是 scale=1 的，而拖动/松手时栏已经是放大态，透镜会错位成两个圆
       activate();
+      var m = metrics(), c = m.centers[curIdx] || m.centers[idx];
       drag = {
         id: e.pointerId, startX: e.clientX, startY: e.clientY,
         lastX: e.clientX, lastT: performance.now(), vel: 0,
         startIdx: idx, m: m,
-        startLens: { x: c.x, y: c.y + 6 },
+        startLens: { x: c.x, y: m.midY },
         lensX: c.x, active: false,
         lsx: 1, lsy: 1
       };
@@ -1576,7 +1647,9 @@
       tabSuppressClick = true;
       clearTimeout(suppressTimer);
       suppressTimer = setTimeout(function () { tabSuppressClick = false; }, 400);
-      springTo(d.m, d.lensX, d.startLens.y, target);
+      // 从松开那一刻透镜所在的位置起弹（不是按放大态旧坐标落到目标格），动画期间保持液态玻璃
+      var fm = metrics();
+      springTo(fm, d.lensX, fm.midY, target);
       go(NAV[target].h);
     }
     tb.addEventListener('pointerup', function (e) { finish(e, false); }, { passive: true });

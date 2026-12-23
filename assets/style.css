@@ -7,8 +7,8 @@
   --shadow:0 4px 20px rgba(32,64,44,.08); --shadow2:0 10px 36px rgba(32,64,44,.14);
   --radius:16px;
   /* iOS 26 液态玻璃：半透明层 + 亮边 + 菲涅尔内光 + 临界阻尼缓动 */
-  --glass:rgba(255,255,255,.62); --glass-tab:rgba(255,255,255,.26); --glass-tab-rest:rgba(255,255,255,.82);
-  --glass-edge:rgba(255,255,255,.72); --glass-inner:rgba(255,255,255,.34);
+  --glass:rgba(255,255,255,.03); --glass-tab:rgba(255,255,255,.015); --glass-tab-rest:rgba(255,255,255,.015);
+  --glass-edge:rgba(255,255,255,.35); --glass-inner:rgba(255,255,255,.12);
   --glass-tint:rgba(47,107,79,.14);
   --ease:cubic-bezier(.32,.72,0,1); --spring:cubic-bezier(.2,1.12,.3,1);
   --ambient:
@@ -22,8 +22,8 @@ html[data-theme="dark"]{
   --line:#2c3d32; --brand:#6cbf8d; --brand2:#7ed09c; --brandsoft:#23392b;
   --accent:#dfa85c; --danger:#e07a6c; --warn:#e0b45e; --ok:#6cbf8d;
   --shadow:0 4px 20px rgba(0,0,0,.28); --shadow2:0 10px 36px rgba(0,0,0,.4);
-  --glass:rgba(26,40,32,.62); --glass-tab:rgba(26,40,32,.42); --glass-tab-rest:rgba(26,40,32,.82);
-  --glass-edge:rgba(255,255,255,.16); --glass-inner:rgba(255,255,255,.07);
+  --glass:rgba(26,40,32,.06); --glass-tab:rgba(26,40,32,.04); --glass-tab-rest:rgba(26,40,32,.04);
+  --glass-edge:rgba(255,255,255,.08); --glass-inner:rgba(255,255,255,.05);
   --glass-tint:rgba(108,191,141,.20);
   --ambient:
     radial-gradient(58% 42% at 8% -4%, rgba(72,166,116,.22), transparent 72%),
@@ -55,23 +55,23 @@ a{color:var(--brand);text-decoration:none}
 /* 液态玻璃材质层：Chromium 启用边缘折射，Safari/Firefox 自动落回毛玻璃 */
 .lg-surface{
   background:var(--glass);
-  -webkit-backdrop-filter:blur(22px) saturate(185%);
-  backdrop-filter:blur(22px) saturate(185%);
-  border:1px solid var(--glass-edge);
-  box-shadow:0 8px 32px rgba(20,44,30,.12),inset 0 1px 0 var(--glass-inner),inset 0 -1px 0 var(--glass-inner);
+  -webkit-backdrop-filter:blur(2px) saturate(200%);
+  backdrop-filter:blur(2px) saturate(200%);
+  border:1px solid rgba(255,255,255,.18);
+  box-shadow:0 2px 10px rgba(20,44,30,.03),inset 0 1px 0 rgba(255,255,255,.08);
 }
 html[data-lg="on"] .lg-surface{
-  background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.04)),var(--glass);
-  -webkit-backdrop-filter:blur(22px) saturate(185%);
-  backdrop-filter:url(#lg-refract) blur(9px) saturate(190%);
+  background:linear-gradient(180deg,rgba(255,255,255,.02),rgba(255,255,255,.005)),var(--glass);
+  -webkit-backdrop-filter:blur(2px) saturate(200%);
+  backdrop-filter:url(#lg-refract) blur(2px) saturate(200%);
 }
-html[data-lg="on"][data-theme="dark"] .lg-surface{background:linear-gradient(180deg,rgba(255,255,255,.05),transparent),var(--glass)}
+html[data-lg="on"][data-theme="dark"] .lg-surface{background:linear-gradient(180deg,rgba(255,255,255,.015),transparent),var(--glass)}
 /* 最外缘极淡色散环 */
 .lg-surface::after{
   content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
   padding:1px;background:conic-gradient(from 0deg,rgba(255,120,160,.16),rgba(120,220,255,.14),rgba(255,230,140,.14),rgba(255,120,160,.16));
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
-  -webkit-mask-composite:xor;mask-composite:exclude;opacity:.65;
+  -webkit-mask-composite:xor;mask-composite:exclude;opacity:.25;
 }
 
 /* ---------- 布局 ---------- */
@@ -90,6 +90,12 @@ html[data-lg="on"][data-theme="dark"] .lg-surface{background:linear-gradient(180
 .icon-btn{width:36px;height:36px;border-radius:12px;border:1px solid var(--glass-edge);background:var(--glass-tint);display:grid;place-items:center;flex-shrink:0;box-shadow:inset 0 1px 0 var(--glass-inner)}
 .icon-btn:hover{border-color:var(--brand);color:var(--brand)}
 .icon-btn:active:not(:disabled){transform:scale(.9);background:var(--brandsoft);box-shadow:inset 0 2px 6px rgba(20,44,30,.14)}
+/* 顶栏「设置」入口：手机端标签栏不放设置，改放主题按钮旁；桌面端导航已有设置，隐藏 */
+.settings-btn{display:none}
+@media(max-width:720px){
+  .settings-btn{display:grid}
+}
+
 .view{min-height:60vh}
 .footnote{text-align:center;color:var(--text3);font-size:.74rem;letter-spacing:.015em;padding:26px 0 10px}
 .tabbar{display:none}
@@ -334,32 +340,45 @@ html[data-lg="on"] .modal-box{
   .tabbar{
     display:flex;position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));
     max-width:430px;margin:0 auto;z-index:30;
-    background:var(--glass-tab-rest);-webkit-backdrop-filter:blur(20px) saturate(150%);backdrop-filter:blur(20px) saturate(150%);
+    background:var(--glass-tab-rest);-webkit-backdrop-filter:blur(3px) saturate(200%);backdrop-filter:blur(3px) saturate(200%);
     border:1px solid var(--glass-edge);border-radius:30px;padding:7px 7px;
-    box-shadow:0 8px 26px rgba(12,30,18,.14),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(255,255,255,.35);
+    box-shadow:0 3px 14px rgba(12,30,18,.06),inset 0 1px 0 rgba(255,255,255,.25),inset 0 -1px 0 rgba(255,255,255,.10);
     touch-action:pan-y;
-    transition:background-color .42s var(--ease),box-shadow .42s var(--ease),transform .38s var(--ease),padding .38s var(--ease);
+    transform-origin:50% 50%;
+    will-change:transform;
+    /* 触摸时整条栏放大/收回平滑过渡，避免瞬变 */
+    transition:transform .34s cubic-bezier(.22,.61,.36,1);
   }
-  /* 选中块：静止是栏内的圆角阴影，玻璃高光/色散/折射由 .liquid 点亮并涨成溢出圆 */
+  /* 栏身圆角全程 30px，与选中块圆角保持一致 */
+  .tabbar.liquid{border-radius:30px}
+  /* 触摸/滑动时整条栏跟着放大一点（原生约 1.06 倍）并变得更通透 */
+  .tabbar.liquid{transform:scale(1.07)}
+  /* 选中块：静止是几乎撑满整格的圆角矩形阴影（原生实测宽≈一格、高≈栏高-22、圆角≈22px），
+     玻璃高光/色散/折射由 .liquid 点亮并涨成溢出的圆 */
   .tab-lens{
     position:absolute;top:0;left:0;width:0;height:0;z-index:0;pointer-events:none;
-    border-radius:20px;opacity:1;
-    background:radial-gradient(circle at 34% 24%,rgba(255,255,255,.78),rgba(226,237,229,.46) 62%,rgba(204,221,210,.24) 100%);
-    box-shadow:0 3px 12px rgba(20,44,30,.1),inset 0 1px 2px rgba(255,255,255,.85),inset 0 -3px 8px rgba(47,107,79,.05);
-    transition:border-radius .4s var(--ease),box-shadow .4s var(--ease);
+    /* 胶囊形（=外层胶囊等比缩小一圈），实际圆角由 JS 按自身半高写入 */
+    border-radius:999px;opacity:1;
+    /* 轻玻璃拟态选中态：半透明低饱和绿 + 磨砂（与外层容器同语言）+ 极轻内发光，无外投影 */
+    background:rgba(108,191,141,.15);
+    -webkit-backdrop-filter:blur(7px) saturate(115%);backdrop-filter:blur(7px) saturate(115%);
+    border:1px solid rgba(140,205,165,.13);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 10px rgba(108,191,141,.12),inset 0 -4px 10px rgba(15,38,26,.16);
     will-change:transform,width,height;
+  }
+  html[data-theme="light"] .tab-lens{
+    background:rgba(47,107,79,.10);
+    border-color:rgba(47,107,79,.16);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 0 10px rgba(47,107,79,.08),inset 0 -3px 8px rgba(20,44,30,.06);
   }
   .tab-lens::before{
     content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;
     background:radial-gradient(circle at 32% 22%,rgba(255,255,255,.4),rgba(255,255,255,.08) 56%,rgba(255,255,255,.02) 100%);
     box-shadow:
-      inset 0 0 0 1px rgba(255,255,255,.95),
-      inset 0 0 0 3px rgba(255,255,255,.26),
-      inset 0 0 12px 2px rgba(255,255,255,.34),
-      inset 0 -4px 10px rgba(47,107,79,.07),
-      0 0 0 1px rgba(255,255,255,.5),
-      0 0 0 3px rgba(255,255,255,.12),
-      0 6px 16px rgba(20,44,30,.08);
+      inset 0 0 0 1px rgba(255,255,255,.55),
+      inset 0 0 0 3px rgba(255,255,255,.14),
+      inset 0 0 12px 2px rgba(255,255,255,.22),
+      inset 0 -4px 10px rgba(47,107,79,.07);
     transition:opacity .42s var(--ease);
   }
   .tab-lens::after{
@@ -373,8 +392,9 @@ html[data-lg="on"] .modal-box{
     backdrop-filter:url(#lg-lens) blur(.6px) brightness(1.03) saturate(130%);
   }
   html[data-theme="dark"] .tab-lens{
-    background:radial-gradient(circle at 34% 24%,rgba(255,255,255,.14),rgba(255,255,255,.05) 62%,transparent 100%);
-    box-shadow:0 4px 16px rgba(0,0,0,.3),inset 0 1px 2px rgba(255,255,255,.1),inset 0 -3px 8px rgba(0,0,0,.18);
+    background:rgba(108,191,141,.15);
+    border-color:rgba(140,205,165,.13);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 10px rgba(108,191,141,.12),inset 0 -4px 10px rgba(15,38,26,.16);
   }
   html[data-theme="dark"] .tab-lens::before{
     background:radial-gradient(circle at 32% 22%,rgba(255,255,255,.18),rgba(255,255,255,.04) 58%,transparent 100%);
@@ -386,19 +406,43 @@ html[data-lg="on"] .modal-box{
   /* 盖住 .lg-surface 在 Chromium 下的常驻折射：静止时 tabbar 不折射 */
   html[data-lg="on"] .tabbar{
     background:var(--glass-tab-rest);
-    -webkit-backdrop-filter:blur(20px) saturate(150%);backdrop-filter:blur(20px) saturate(150%);
+    /* 静止态别用大 blur：20px 会把背后内容糊成一片，看起来「实」；向液态的 5px 靠拢才显得透 */
+    -webkit-backdrop-filter:blur(3px) saturate(200%);backdrop-filter:blur(3px) saturate(200%);
+  }
+  /* 深色主题下外层容器：更通透的深色磨砂玻璃 + 更淡边框。
+     注意 tabbar 同时带 .lg-surface，且 html[data-lg=on][data-theme=dark] .lg-surface 优先级更高，
+     所以这里必须加上同等 #[data-lg] 前缀才罩得住。 */
+  html[data-theme="dark"] .tabbar,
+  html[data-lg="on"][data-theme="dark"] .tabbar,
+  html[data-theme="dark"] .tabbar.lg-surface{
+    background:rgba(20,31,25,.04);
+    -webkit-backdrop-filter:blur(3px) saturate(200%);backdrop-filter:blur(3px) saturate(200%);
+    border-color:rgba(255,255,255,.09);
+    box-shadow:0 3px 14px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.05);
   }
   html[data-lg="on"] .tabbar.liquid{
     background:linear-gradient(180deg,rgba(255,255,255,.08),transparent),var(--glass-tab);
-    -webkit-backdrop-filter:blur(14px) saturate(160%);
-    backdrop-filter:url(#lg-refract) blur(5px) saturate(175%);
+    -webkit-backdrop-filter:blur(2px) saturate(200%);
+    backdrop-filter:url(#lg-refract) blur(2px) saturate(200%);
+  }
+  html[data-theme="dark"][data-lg="on"] .tabbar.liquid{
+    background:linear-gradient(180deg,rgba(255,255,255,.03),transparent),rgba(20,31,25,.03);
+    border-color:rgba(255,255,255,.12);
   }
   .tabbar.liquid{background:var(--glass-tab)}
-  .tabbar.liquid .tab-lens{border-radius:50%}
+  .tabbar.liquid .tab-lens{
+    /* 形状由 JS 的 border-radius 写入（选中块形状等比放大），这里只叠玻璃亮面 */
+    background:radial-gradient(ellipse at 32% 22%,rgba(108,191,141,.30),rgba(108,191,141,.14) 60%,rgba(108,191,141,.06) 100%);
+    border-color:rgba(160,220,185,.22);
+  }
+  html[data-theme="dark"] .tabbar.liquid .tab-lens{
+    background:radial-gradient(ellipse at 32% 22%,rgba(108,191,141,.28),rgba(108,191,141,.12) 60%,rgba(108,191,141,.04) 100%);
+    border-color:rgba(160,220,185,.20);
+  }
   .tabbar.liquid .tab-lens::before{opacity:1}
-  .tabbar.liquid .tab-lens::after{opacity:.72}
-  .tabbar::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:1px;background:conic-gradient(from 0deg,rgba(255,120,160,.16),rgba(120,220,255,.14),rgba(255,230,140,.12),rgba(255,120,160,.16));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:.18;transition:opacity .42s var(--ease)}
-  .tabbar.liquid::after{opacity:.75}
+  .tabbar.liquid .tab-lens::after{opacity:.4}
+  .tabbar::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:1px;background:conic-gradient(from 0deg,rgba(255,120,160,.16),rgba(120,220,255,.14),rgba(255,230,140,.12),rgba(255,120,160,.16));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:.10;transition:opacity .42s var(--ease)}
+  .tabbar.liquid::after{opacity:.42}
   .tabbar button{position:relative;z-index:1;flex:1;border:0;background:none;color:var(--text);font-size:.64rem;letter-spacing:.01em;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;border-radius:20px;transition:color .22s ease,transform .26s var(--spring)}
   .tabbar button .ico{width:20px;height:20px;transition:color .3s ease,transform .3s var(--spring),stroke-width .3s ease}
   .tabbar button.on{color:var(--brand);font-weight:600;background:none;box-shadow:none}
@@ -408,6 +452,9 @@ html[data-lg="on"] .modal-box{
   .tabbar.liquid button.on .ico,.tabbar.liquid button.drop-over .ico{color:var(--brand);stroke-width:2.3;transform:scale(1.08)}
   .tabbar button:active:not(:disabled){transform:scale(.9);transition:transform .07s ease-out,color .12s ease}
   .tabbar.compact{padding:5px 7px;transform:scale(.96);box-shadow:0 6px 22px rgba(12,30,18,.14),inset 0 1px 0 var(--glass-inner)}
+  /* 触摸(液态)时仍要放大：compact 下 .liquid 的 scale 覆盖 .96 */
+  /* compact 下触摸不再改整栏 scale（避免 .96↔1.04 中途换算漂移），只点亮液态玻璃层 */
+  .tabbar.compact.liquid{transform:scale(.96)}
   .tabbar.compact button{padding:4px 0;font-size:.6rem}
   .footnote{padding-bottom:8px}
   .section{padding:16px}
