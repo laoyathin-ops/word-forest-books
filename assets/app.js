@@ -19,6 +19,7 @@
     { h: '#/settings', t: '设置', i: 'settings' }
   ];
   var dropletController = null;
+  var tabSuppressClick = false;
   // 统一内联 SVG 图标：24x24 网格、1.85 线宽、圆头圆角，跟随文字色；不依赖字体或外部图标库
   var ICONS = {
     books: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 7h7"/>',
@@ -695,9 +696,10 @@
       return '<button data-action="go" data-hash="' + n.h + '" class="' + (n.h === '#/' + cur ? 'on' : '') + '">' + n.t + '</button>';
     }).join('');
     var tb = document.getElementById('tabbar');
-    // 液滴常驻，不随切页重建，避免旧高亮与液滴叠成残影
+    // 圆形玻璃透镜 + 蓝色液体圆底常驻，不随切页重建，避免残影
     if (!tb.querySelector('button')) {
-      tb.innerHTML = '<div class="tab-droplet" id="tabDroplet" aria-hidden="true"></div>' +
+      tb.innerHTML = '<div class="tab-lens" id="tabLens" aria-hidden="true"></div>' +
+        '<div class="tab-ink" id="tabInk" aria-hidden="true"></div>' +
         NAV.map(function (n) {
           return '<button data-action="go" data-hash="' + n.h + '" class="' + (n.h === '#/' + cur ? 'on' : '') + '">' + ico(n.i) + '<span>' + n.t + '</span></button>';
         }).join('');
@@ -1104,7 +1106,6 @@
       e.preventDefault();
     }
   });
-  var tabSuppressClick = false;
   document.addEventListener('click', function (e) {
     if (tabSuppressClick) { tabSuppressClick = false; e.preventDefault(); return; }
     var t = e.target.closest('[data-action]');
@@ -1355,13 +1356,14 @@
   document.addEventListener('pointerup', clearPress, { passive: true });
   document.addEventListener('pointercancel', clearPress, { passive: true });
   window.addEventListener('scroll', clearPress, { passive: true });
-  // 先建好底部标签栏与液滴节点，再绑定交互（液滴需在 IIFE 初始化时已存在）
+  // 先建好底部标签栏与液态玻璃节点，再绑定交互
   renderNav();
-  // 底部胶囊栏：单一液滴常驻承载选中态；点击弹性滑入、按住拖动液态跟随（纯原生，Safari 自动降级）
+  // iOS 26 液态玻璃胶囊栏：圆形玻璃透镜 + 蓝色液体圆底，随点击/拖动弹性流动
   (function () {
     var tb = document.getElementById('tabbar');
-    var drop = document.getElementById('tabDroplet');
-    var drag = null, anim = null, suppressTimer = null, baseScale = 14;
+    var lens = document.getElementById('tabLens');
+    var ink = document.getElementById('tabInk');
+    var drag = null, anims = [], suppressTimer = null, baseScale = 14;
     var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var animating = false, curIdx = 0;
     function refract(scale) {
@@ -1369,85 +1371,111 @@
       var m = document.querySelector('#lg-refract feDisplacementMap');
       if (m) m.setAttribute('scale', String(scale));
     }
+    function bs() { return tb.querySelectorAll('button'); }
     function metrics() {
       var r = tb.getBoundingClientRect();
-      var pad = parseFloat(getComputedStyle(tb).paddingLeft) || 7;
-      return { pad: pad, w: (r.width - pad * 2) / NAV.length, n: NAV.length };
+      var cs = getComputedStyle(tb);
+      var bl = parseFloat(cs.borderLeftWidth) || 1, bt = parseFloat(cs.borderTopWidth) || 1;
+      var buttons = bs(), centers = [];
+      for (var i = 0; i < buttons.length; i++) {
+        var ico = buttons[i].querySelector('.ico');
+        var ir = (ico || buttons[i]).getBoundingClientRect();
+        centers.push({ x: ir.left - r.left - bl + ir.width / 2, y: ir.top - r.top - bt + ir.height / 2 });
+      }
+      return { centers: centers, n: centers.length, lensSize: (r.height - bt * 2) * 1.06, inkSize: 34 };
     }
-    function centerOf(m, i) { return m.pad + m.w * (i + 0.5); }
-    function setPos(m, center, sx, sy, settling) {
-      var w = m.w - 6, x = center - w / 2;
-      drop.classList.toggle('settling', !!settling);
-      drop.style.width = w + 'px';
-      drop.style.transform = 'translateX(' + x.toFixed(1) + 'px) scale(' + sx.toFixed(3) + ',' + sy.toFixed(3) + ')';
+    function put(el, size, cx, cy, sx, sy) {
+      el.style.width = size + 'px';
+      el.style.height = size + 'px';
+      el.style.transform = 'translate3d(' + (cx - size / 2).toFixed(1) + 'px,' + (cy - size / 2).toFixed(1) + 'px,0) scale(' + sx.toFixed(3) + ',' + sy.toFixed(3) + ')';
     }
-    function hoverTab(m, center) {
-      var idx = Math.max(0, Math.min(m.n - 1, Math.round((center - m.pad) / m.w - 0.5)));
-      var bs = tb.querySelectorAll('button');
-      for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('drop-over', i === idx);
-      return idx;
+    function setActive(idx) {
+      var buttons = bs();
+      for (var i = 0; i < buttons.length; i++) {
+        buttons[i].classList.toggle('on', i === idx);
+        buttons[i].classList.remove('drop-over');
+      }
+      curIdx = idx;
     }
-    function clearHover() {
-      var bs = tb.querySelectorAll('button');
-      for (var i = 0; i < bs.length; i++) bs[i].classList.remove('drop-over');
+    function cancelAnims() {
+      for (var i = 0; i < anims.length; i++) { try { anims[i].cancel(); } catch (err) {} }
+      anims = []; animating = false;
     }
-    // 弹性「duang」：滑过去 → 轻微过冲拉长 → 压扁回弹 → 归位
-    function animateTo(m, fromCenter, toIdx, fromSx, fromSy) {
-      if (anim) { try { anim.cancel(); } catch (err) {} anim = null; }
-      var c = centerOf(m, toIdx), w = m.w - 6;
-      var delta = c - fromCenter;
-      var over = c + Math.max(-16, Math.min(16, delta * 0.16));
+    // 弹性「duang」：透镜轻微过冲回弹，蓝色圆拉长→压扁→归位
+    function springTo(m, fromLens, fromInk, toIdx) {
+      cancelAnims();
+      var c = m.centers[toIdx];
+      if (!c) return;
+      var ls = m.lensSize, is = m.inkSize, ly = c.y + 6;
+      var dl = c.x - fromLens.x, di = c.x - fromInk.x;
+      var overL = c.x + Math.max(-14, Math.min(14, dl * 0.16));
+      var overI = c.x + Math.max(-22, Math.min(22, di * 0.24));
+      setActive(toIdx);
       animating = true;
-      curIdx = toIdx;
-      var frames = [
-        { transform: 'translateX(' + (fromCenter - w / 2).toFixed(1) + 'px) scale(' + (fromSx || 1).toFixed(3) + ',' + (fromSy || 1).toFixed(3) + ')' },
-        { transform: 'translateX(' + (over - w / 2).toFixed(1) + 'px) scale(1.14,.9)', offset: .56 },
-        { transform: 'translateX(' + (c - w / 2).toFixed(1) + 'px) scale(.94,1.05)', offset: .8 },
-        { transform: 'translateX(' + (c - w / 2).toFixed(1) + 'px) scale(1,1)' }
-      ];
-      if (drop.animate && !reduceMotion) {
-        anim = drop.animate(frames, { duration: 460, easing: 'cubic-bezier(.22,.75,.3,1)' });
-        anim.onfinish = anim.oncancel = function () {
-          animating = false; anim = null;
-          setPos(m, c, 1, 1, false);
-          refract(baseScale);
-        };
-        refract(baseScale + 12);
-        setTimeout(function () { if (animating) refract(baseScale + 4); }, 200);
-      } else {
-        setPos(m, c, 1, 1, false);
+      if (!lens.animate || reduceMotion) {
+        put(lens, ls, c.x, ly, 1, 1);
+        put(ink, is, c.x, c.y, 1, 1);
         animating = false;
         refract(baseScale);
+        return;
       }
+      var lensFrames = [
+        { transform: 'translate3d(' + (fromLens.x - ls / 2).toFixed(1) + 'px,' + (fromLens.y - ls / 2).toFixed(1) + 'px,0) scale(1,1)' },
+        { transform: 'translate3d(' + (overL - ls / 2).toFixed(1) + 'px,' + (ly - ls / 2).toFixed(1) + 'px,0) scale(1.13,.91)', offset: .55 },
+        { transform: 'translate3d(' + (c.x - ls / 2).toFixed(1) + 'px,' + (ly - ls / 2).toFixed(1) + 'px,0) scale(.95,1.04)', offset: .8 },
+        { transform: 'translate3d(' + (c.x - ls / 2).toFixed(1) + 'px,' + (ly - ls / 2).toFixed(1) + 'px,0) scale(1,1)' }
+      ];
+      var inkFrames = [
+        { transform: 'translate3d(' + (fromInk.x - is / 2).toFixed(1) + 'px,' + (fromInk.y - is / 2).toFixed(1) + 'px,0) scale(1,1)' },
+        { transform: 'translate3d(' + (overI - is / 2).toFixed(1) + 'px,' + (c.y - is / 2).toFixed(1) + 'px,0) scale(1.32,.78)', offset: .52 },
+        { transform: 'translate3d(' + (c.x - is / 2).toFixed(1) + 'px,' + (c.y - is / 2).toFixed(1) + 'px,0) scale(.86,1.14)', offset: .78 },
+        { transform: 'translate3d(' + (c.x - is / 2).toFixed(1) + 'px,' + (c.y - is / 2).toFixed(1) + 'px,0) scale(1,1)' }
+      ];
+      var a1 = lens.animate(lensFrames, { duration: 480, easing: 'cubic-bezier(.22,.75,.3,1)' });
+      var a2 = ink.animate(inkFrames, { duration: 520, easing: 'cubic-bezier(.22,.75,.3,1)' });
+      anims = [a1, a2];
+      a2.onfinish = a2.oncancel = function () {
+        animating = false; anims = [];
+        put(lens, ls, c.x, ly, 1, 1);
+        put(ink, is, c.x, c.y, 1, 1);
+        refract(baseScale);
+      };
+      refract(baseScale + 12);
+      setTimeout(function () { if (animating) refract(baseScale + 4); }, 220);
     }
     function sync(idx) {
-      if (drag || animating || !drop) return;
+      if (drag || animating || !lens) return;
       if (getComputedStyle(tb).display === 'none') return;
-      curIdx = idx;
-      var m = metrics();
-      setPos(m, centerOf(m, idx), 1, 1, false);
+      var m = metrics(), c = m.centers[idx];
+      setActive(idx);
+      if (!c) return;
+      put(lens, m.lensSize, c.x, c.y + 6, 1, 1);
+      put(ink, m.inkSize, c.x, c.y, 1, 1);
     }
     dropletController = {
       sync: sync,
       slideTo: function (idx) {
-        if (drag || !drop || idx === curIdx || getComputedStyle(tb).display === 'none') return;
-        var m = metrics();
-        animateTo(m, centerOf(m, curIdx), idx, 1, 1);
+        if (drag || !lens || idx === curIdx || getComputedStyle(tb).display === 'none') return;
+        var m = metrics(), from = m.centers[curIdx];
+        if (!from) return;
+        springTo(m, { x: from.x, y: from.y + 6 }, { x: from.x, y: from.y }, idx);
       }
     };
     tb.addEventListener('pointerdown', function (e) {
       if (e.pointerType === 'mouse' || getComputedStyle(tb).display === 'none') return;
       var btn = e.target.closest && e.target.closest('button');
       if (!btn) return;
-      var bs = tb.querySelectorAll('button'), idx = -1;
-      for (var i = 0; i < bs.length; i++) if (bs[i] === btn) { idx = i; break; }
+      var buttons = bs(), idx = -1;
+      for (var i = 0; i < buttons.length; i++) if (buttons[i] === btn) { idx = i; break; }
       if (idx < 0) return;
-      var m = metrics(), c = centerOf(m, idx);
+      var m = metrics(), c = m.centers[idx];
       drag = {
         id: e.pointerId, startX: e.clientX, startY: e.clientY,
         lastX: e.clientX, lastT: performance.now(), vel: 0,
-        startIdx: idx, startCenter: c, m: m, center: c,
-        active: false, sx: 1, sy: 1
+        startIdx: idx, m: m,
+        startLens: { x: c.x, y: c.y + 6 }, startInk: { x: c.x, y: c.y },
+        lensX: c.x, inkX: c.x, active: false,
+        lsx: 1, lsy: 1, isx: 1, isy: 1
       };
     }, { passive: true });
     tb.addEventListener('pointermove', function (e) {
@@ -1456,8 +1484,7 @@
       if (!drag.active) {
         if (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(dy)) return;
         drag.active = true;
-        if (anim) { try { anim.cancel(); } catch (err) {} anim = null; }
-        animating = false;
+        cancelAnims();
         clearPress();
         tb.classList.add('dragging');
         try { tb.setPointerCapture(e.pointerId); } catch (err) {}
@@ -1466,13 +1493,27 @@
       var v = (e.clientX - drag.lastX) / dt;
       drag.vel = drag.vel * 0.55 + v * 0.45;
       drag.lastX = e.clientX; drag.lastT = now;
-      var min = centerOf(drag.m, 0), max = centerOf(drag.m, drag.m.n - 1);
-      drag.center = Math.max(min, Math.min(max, drag.startCenter + dx));
+      var min = drag.m.centers[0].x, max = drag.m.centers[drag.m.n - 1].x;
       var speed = Math.min(Math.abs(drag.vel), 1.4);
-      drag.sx = reduceMotion ? 1 : 1 + speed * 0.32;
-      drag.sy = reduceMotion ? 1 : 1 - speed * 0.1;
-      setPos(drag.m, drag.center, drag.sx, drag.sy, false);
-      hoverTab(drag.m, drag.center);
+      drag.lensX = Math.max(min, Math.min(max, drag.startLens.x + dx));
+      drag.inkX = Math.max(min, Math.min(max, drag.startInk.x + dx * 0.94));
+      drag.lsx = reduceMotion ? 1 : 1 + speed * 0.24;
+      drag.lsy = reduceMotion ? 1 : 1 - speed * 0.07;
+      drag.isx = reduceMotion ? 1 : 1 + speed * 0.34;
+      drag.isy = reduceMotion ? 1 : 1 - speed * 0.14;
+      put(lens, drag.m.lensSize, drag.lensX, drag.startLens.y, drag.lsx, drag.lsy);
+      put(ink, drag.m.inkSize, drag.inkX, drag.startInk.y, drag.isx, drag.isy);
+      var idx = 0, best = 1e9;
+      for (var i = 0; i < drag.m.n; i++) {
+        var dist = Math.abs(drag.m.centers[i].x - drag.lensX);
+        if (dist < best) { best = dist; idx = i; }
+      }
+      var buttons = bs();
+      for (var j = 0; j < buttons.length; j++) {
+        buttons[j].classList.toggle('on', j === idx);
+        buttons[j].classList.toggle('drop-over', j === idx);
+      }
+      curIdx = idx;
       refract(baseScale + (reduceMotion ? 0 : speed * 14));
     }, { passive: true });
     function finish(e, cancelled) {
@@ -1482,12 +1523,11 @@
       try { tb.releasePointerCapture(e.pointerId); } catch (err) {}
       if (!d.active) return;
       tb.classList.remove('dragging');
-      var target = cancelled ? d.startIdx : hoverTab(d.m, d.center);
-      target = Math.max(0, Math.min(d.m.n - 1, target));
+      var target = cancelled ? d.startIdx : curIdx;
       tabSuppressClick = true;
       clearTimeout(suppressTimer);
       suppressTimer = setTimeout(function () { tabSuppressClick = false; }, 400);
-      animateTo(d.m, d.center, target, d.sx, d.sy);
+      springTo(d.m, { x: d.lensX, y: d.startLens.y }, { x: d.inkX, y: d.startInk.y }, target);
       go(NAV[target].h);
     }
     tb.addEventListener('pointerup', function (e) { finish(e, false); }, { passive: true });
