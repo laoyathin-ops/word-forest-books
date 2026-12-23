@@ -901,7 +901,7 @@
         '<div class="muted">对 ' + dict.correct + ' 词 · 错 ' + dict.wrong + ' 词</div>' +
         (wrongRows ? '<div class="card" style="margin-top:18px;text-align:left;box-shadow:none">' +
           '<div style="padding:10px 16px"><b style="font-size:13px">本轮错词（点喇叭重听）</b>' +
-          '<div class="tiny" style="margin-top:2px">已记入这本词书的错词本，可在范围里选「错词本」专练</div></div>' + wrongRows + '</div>'
+          '<div class="tiny" style="margin-top:2px">已记入这本词书的错词本，可在错词本里点「开始听写」专练</div></div>' + wrongRows + '</div>'
           : '<p class="tiny" style="margin-top:16px">全对，一个错的都没有</p>') +
         '<div class="row" style="justify-content:center;flex-wrap:wrap;margin-top:18px">' +
         '<button class="btn" data-action="dictQuit">回书库</button>' +
@@ -917,10 +917,14 @@
     var wrongRows = books.map(function (b) {
       var n = wrongOf(b.id).length;
       if (!n) return '';
-      return '<div class="pl spread"><span>' + esc(b.name) + ' <span class="tiny">(' + n + ' 个错词)</span></span>' +
-        '<button class="btn sm danger" data-action="clearWrongBook" data-id="' + esc(b.id) + '">清空</button></div>';
+      return '<div class="pl dict-wrong-row"><span class="dict-wrong-name">' + esc(b.name) +
+        ' <span class="tiny">(' + n + ' 个错词)</span></span>' +
+        '<span class="dict-wrong-acts">' +
+        '<button class="btn sm primary" data-action="startDictWrong" data-id="' + esc(b.id) + '">开始听写</button>' +
+        '<button class="btn sm danger" data-action="clearWrongBook" data-id="' + esc(b.id) + '">清空</button></span></div>';
     }).filter(Boolean).join('');
     v.innerHTML = head('听写练习', '语音读一次单词，你来拼写，系统逐字检查错误') +
+      '<div class="dict-layout">' +
       '<div class="card section dict-setup">' +
       (books.length ? '' : '<div class="empty">书库还是空的，先导入词书吧</div>') +
       '<div class="field"><label>词书</label><select id="dictBook"' + (books.length ? '' : ' disabled') + '>' + opts + '</select></div>' +
@@ -933,9 +937,10 @@
       '<button class="btn primary" data-action="startDict"' + (books.length ? '' : ' disabled') + '>开始听写</button>' +
       '<p class="tiny" style="margin-top:14px">词组也能听写：大小写、多余空格不影响判定，逐字对比会标出拼错、多打和漏打的位置。听写只记入统计，不改艾宾浩斯复习进度。</p>' +
       '</div>' +
-      '<div class="card section dict-setup"><h3>错词本（按词书记录）</h3>' +
-      '<div class="desc">历次拼错的词会记在对应词书下；在范围里选「错词本」可专练，拼对后自动移出。</div>' +
+      '<div class="card section dict-setup dict-wrong-panel"><h3>错词本（按词书记录）</h3>' +
+      '<div class="desc">历次拼错的词会记在对应词书下；点「开始听写」可直接专练这本词书的错词，拼对后自动移出。</div>' +
       (wrongRows ? '<div class="progress-list" style="margin-top:10px">' + wrongRows + '</div>' : '<p class="tiny" style="margin-top:10px">还没有错词</p>') +
+      '</div>' +
       '</div>';
     refreshDictNotice();
   }
@@ -1116,6 +1121,13 @@
       case 'startDictBook': {
         var pl = dictPool(id, 'learned');
         startDictation(id, pl.length ? 'learned' : 'all', 10);
+        break;
+      }
+      case 'startDictWrong': {
+        if (wrongOf(id).length) {
+          S.lastBook = id; save();
+          startDictation(id, 'wrong', 999);
+        }
         break;
       }
       case 'dictSpeak': dictSpeak(); break;

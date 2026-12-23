@@ -46,8 +46,9 @@ body{
 .ico.lg{width:26px;height:26px}
 .ico.xl{width:38px;height:38px;stroke-width:1.6}
 button,input,textarea,select{font-family:inherit;font-size:inherit;color:inherit}
-button{cursor:pointer;transition:transform .1s ease-out,background-color .18s ease,color .18s ease,border-color .18s ease,box-shadow .25s var(--ease)}
-button:active:not(:disabled){transform:scale(.97)}
+/* 按下瞬间到位（70ms），松开带轻微弹簧回弹（260ms） */
+button{cursor:pointer;transition:transform .26s var(--spring),background-color .18s ease,color .18s ease,border-color .18s ease,box-shadow .25s var(--ease)}
+button:active:not(:disabled){transform:scale(.94);transition:transform .07s ease-out,background-color .12s ease,color .12s ease,border-color .12s ease,box-shadow .12s ease}
 a{color:var(--brand);text-decoration:none}
 .hidden{display:none !important}
 
@@ -85,8 +86,10 @@ html[data-lg="on"][data-theme="dark"] .lg-surface{background:linear-gradient(180
 .nav button{background:none;border:0;padding:8px 13px;border-radius:12px;color:var(--text2);font-size:.86rem;letter-spacing:.01em;font-weight:500}
 .nav button:hover{background:var(--surface2);color:var(--text)}
 .nav button.on{background:var(--glass-tint);color:var(--brand);font-weight:600;box-shadow:inset 0 1px 0 var(--glass-inner)}
+.nav button:active:not(:disabled){transform:scale(.92);background:var(--surface2);box-shadow:inset 0 2px 6px rgba(20,44,30,.12)}
 .icon-btn{width:36px;height:36px;border-radius:12px;border:1px solid var(--glass-edge);background:var(--glass-tint);display:grid;place-items:center;flex-shrink:0;box-shadow:inset 0 1px 0 var(--glass-inner)}
 .icon-btn:hover{border-color:var(--brand);color:var(--brand)}
+.icon-btn:active:not(:disabled){transform:scale(.9);background:var(--brandsoft);box-shadow:inset 0 2px 6px rgba(20,44,30,.14)}
 .view{min-height:60vh}
 .footnote{text-align:center;color:var(--text3);font-size:.74rem;letter-spacing:.015em;padding:26px 0 10px}
 .tabbar{display:none}
@@ -97,7 +100,7 @@ html[data-lg="on"][data-theme="dark"] .lg-surface{background:linear-gradient(180
 .page-head p{margin:6px 0 0;color:var(--text2);font-size:.82rem;line-height:1.5;letter-spacing:.01em}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:9px 15px;font-size:.87rem;font-weight:500;letter-spacing:.005em;white-space:nowrap}
 .btn:hover{border-color:var(--brand);color:var(--brand)}
-.btn:active:not(:disabled){transform:scale(.97)}
+.btn:active:not(:disabled){transform:scale(.94);box-shadow:inset 0 2px 8px rgba(20,44,30,.14);filter:brightness(.96)}
 .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600;box-shadow:0 4px 14px rgba(47,107,79,.22)}
 html[data-theme="dark"] .btn.primary{color:#102018}
 .btn.primary:hover{background:var(--brand2);border-color:var(--brand2);color:#fff}
@@ -125,6 +128,7 @@ html[data-theme="dark"] .btn.primary{color:#102018}
 .books-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px}
 .book-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column;transition:transform .4s var(--ease),box-shadow .4s var(--ease),background-color .35s ease}
 .book-card:hover{transform:translateY(-3px);box-shadow:var(--shadow2)}
+.book-card:active{transform:scale(.985);transition-duration:.07s}
 .book-top{display:flex;gap:14px;padding:18px 18px 12px;cursor:pointer}
 .book-cover{width:64px;height:64px;border-radius:13px;flex-shrink:0;display:grid;place-items:center;color:#fff;font-size:22px;font-weight:700;letter-spacing:.04em;box-shadow:var(--shadow)}
 .book-meta{min-width:0;flex:1}
@@ -193,7 +197,7 @@ html[data-theme="dark"] .st-ing{background:#3a3120;color:#e0b45e}
 .acts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}
 .acts button{border-radius:13px;padding:14px 8px;font-size:.92rem;font-weight:600;border:1px solid var(--line);background:var(--surface)}
 .acts button:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
-.acts button:active:not(:disabled){transform:scale(.96)}
+.acts button:active:not(:disabled){transform:scale(.92);box-shadow:inset 0 2px 8px rgba(20,44,30,.16);filter:brightness(.96)}
 .acts .a0{color:var(--danger);border-color:var(--danger)}
 .acts .a1{color:var(--warn);border-color:var(--warn)}
 .acts .a2{color:var(--ok);border-color:var(--ok)}
@@ -262,11 +266,18 @@ html[data-lg="on"] .modal-box{
 .voice-now b{color:var(--brand)}
 .field input[type=range]{padding:0;border:0;background:transparent;height:26px;accent-color:var(--brand)}
 .field label .tiny{font-weight:400;margin-left:6px}
-.dict-setup{max-width:520px}
+/* 听写设置：左设置、右错词本 */
+.dict-layout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:16px;align-items:start}
+.dict-layout .section{margin-bottom:0}
+.dict-setup{min-width:0}
+.dict-wrong-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.dict-wrong-name{min-width:0;line-height:1.45}
+.dict-wrong-name .tiny{white-space:nowrap}
+.dict-wrong-acts{display:flex;gap:6px;flex-shrink:0}
 .dict-card{padding:30px 24px;text-align:center}
 .dict-play{width:96px;height:96px;border-radius:50%;border:1px solid var(--glass-edge);background:radial-gradient(circle at 32% 24%,rgba(255,255,255,.55),var(--glass-tint) 72%),var(--glass);color:var(--brand);display:flex;flex-direction:column;align-items:center;justify-content:center;margin:0 auto 12px;box-shadow:0 10px 30px rgba(32,64,44,.14),inset 0 1px 0 var(--glass-inner),inset 0 -2px 6px rgba(47,107,79,.08);transition:transform .4s var(--spring),background-color .2s ease,color .2s ease,box-shadow .3s var(--ease)}
 .dict-play:hover{color:var(--brand2);transform:scale(1.04);box-shadow:0 14px 36px rgba(32,64,44,.2),inset 0 1px 0 var(--glass-inner)}
-.dict-play:active:not(:disabled){transform:scale(.94)}
+.dict-play:active:not(:disabled){transform:scale(.9);transition:transform .07s ease-out,box-shadow .12s ease;box-shadow:0 3px 10px rgba(32,64,44,.1),inset 0 3px 10px rgba(47,107,79,.2);filter:brightness(.96)}
 .dict-play .ico{margin-bottom:3px}
 .dict-play small{font-size:.7rem;margin-top:2px;letter-spacing:.02em;font-weight:600}
 .dict-play.pulse{animation:dictPulse .5s var(--ease)}
@@ -334,13 +345,16 @@ html[data-lg="on"] .modal-box{
     backdrop-filter:url(#lg-refract) blur(11px) saturate(195%);
   }
   .tabbar::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:1px;background:conic-gradient(from 0deg,rgba(255,120,160,.15),rgba(120,220,255,.14),rgba(255,230,140,.12),rgba(255,120,160,.15));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:.6}
-  .tabbar button{flex:1;border:0;background:none;color:var(--text2);font-size:.64rem;letter-spacing:.01em;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 0;border-radius:20px;transition:background-color .25s var(--ease),color .2s ease,transform .25s var(--ease)}
+  .tabbar button{flex:1;border:0;background:none;color:var(--text2);font-size:.64rem;letter-spacing:.01em;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 0;border-radius:20px;transition:background-color .25s var(--ease),color .2s ease,transform .26s var(--spring)}
+  .tabbar button:active:not(:disabled){transform:scale(.9);transition:transform .07s ease-out,background-color .12s ease,color .12s ease;background:var(--brandsoft);box-shadow:inset 0 2px 6px rgba(20,44,30,.12)}
   .tabbar button .ico{width:20px;height:20px}
   .tabbar button.on{color:var(--brand);font-weight:600;background:var(--glass-tint);box-shadow:inset 0 1px 0 var(--glass-inner)}
   .tabbar.compact{padding:4px 7px;transform:scale(.96);box-shadow:0 6px 22px rgba(12,30,18,.14),inset 0 1px 0 var(--glass-inner)}
   .tabbar.compact button{padding:3px 0;font-size:.6rem}
   .footnote{padding-bottom:8px}
   .section{padding:16px}
+  .dict-layout{grid-template-columns:1fr;gap:12px}
+  .dict-wrong-row{align-items:flex-start;flex-wrap:wrap}
   .study-tools .btn{font-size:.75rem;padding:7px 10px}
   .dict-card{padding:22px 14px}
   .dict-play{width:78px;height:78px}
