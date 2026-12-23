@@ -699,7 +699,6 @@
     // 圆形玻璃透镜 + 蓝色液体圆底常驻，不随切页重建，避免残影
     if (!tb.querySelector('button')) {
       tb.innerHTML = '<div class="tab-lens" id="tabLens" aria-hidden="true"></div>' +
-        '<div class="tab-ink" id="tabInk" aria-hidden="true"></div>' +
         NAV.map(function (n) {
           return '<button data-action="go" data-hash="' + n.h + '" class="' + (n.h === '#/' + cur ? 'on' : '') + '">' + ico(n.i) + '<span>' + n.t + '</span></button>';
         }).join('');
@@ -1358,18 +1357,42 @@
   window.addEventListener('scroll', clearPress, { passive: true });
   // 先建好底部标签栏与液态玻璃节点，再绑定交互
   renderNav();
-  // iOS 26 液态玻璃胶囊栏：圆形玻璃透镜 + 蓝色液体圆底，随点击/拖动弹性流动
+  // iOS 26 液态玻璃胶囊栏：静止是栏内阴影块，触摸/滑动才点亮成溢出玻璃透镜
   (function () {
     var tb = document.getElementById('tabbar');
     var lens = document.getElementById('tabLens');
-    var ink = document.getElementById('tabInk');
-    var drag = null, anims = [], suppressTimer = null, baseScale = 14;
+    var drag = null, anims = [], suppressTimer = null, liquidTimer = null;
+    var baseScale = 14, liveLens = 26;
     var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var animating = false, curIdx = 0;
-    function refract(scale) {
-      if (document.documentElement.getAttribute('data-lg') !== 'on') return;
-      var m = document.querySelector('#lg-refract feDisplacementMap');
-      if (m) m.setAttribute('scale', String(scale));
+    var rafId = 0, refVals = { edge: baseScale, lens: 0 };
+    var lgOn = document.documentElement.getAttribute('data-lg') === 'on';
+    function applyRefract() {
+      var a = document.querySelector('#lg-refract feDisplacementMap');
+      var b = document.querySelector('#lg-lens feDisplacementMap');
+      if (a) a.setAttribute('scale', refVals.edge.toFixed(1));
+      if (b) b.setAttribute('scale', refVals.lens.toFixed(1));
+    }
+    // 折射强度用 rAF 平滑插值，避免停住时数值阶梯跳变造成「抽搐」
+    function refractTo(edge, lens, dur) {
+      if (!lgOn) return;
+      if (rafId) cancelAnimationFrame(rafId);
+      var fromE = refVals.edge, fromL = refVals.lens, t0 = performance.now();
+      function step(now) {
+        var p = Math.min(1, (now - t0) / (dur || 300));
+        var e = 1 - Math.pow(1 - p, 3);
+        refVals.edge = fromE + (edge - fromE) * e;
+        refVals.lens = fromL + (lens - fromL) * e;
+        applyRefract();
+        if (p < 1) rafId = requestAnimationFrame(step); else rafId = 0;
+      }
+      rafId = requestAnimationFrame(step);
+    }
+    function refractNow(edge, lens) {
+      if (!lgOn) return;
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      refVals.edge = edge; refVals.lens = lens;
+      applyRefract();
     }
     function bs() { return tb.querySelectorAll('button'); }
     function metrics() {
@@ -1382,13 +1405,26 @@
         var ir = (ico || buttons[i]).getBoundingClientRect();
         centers.push({ x: ir.left - r.left - bl + ir.width / 2, y: ir.top - r.top - bt + ir.height / 2 });
       }
-      return { centers: centers, n: centers.length, lensSize: (r.height - bt * 2) * 1.06, inkSize: 34 };
+      var slot = centers.length > 1 ? Math.abs(centers[1].x - centers[0].x) : r.width / (centers.length || 1);
+      var live = (r.height - bt * 2) * 1.14;
+      return {
+        centers: centers, n: centers.length,
+        // 静止：完全收在栏内的圆角阴影块；液态：上下微溢的圆形玻璃透镜
+        live: { w: live, h: live },
+        rest: { w: Math.max(30, slot - 10), h: Math.max(26, r.height - bt * 2 - 14) }
+      };
     }
-    function put(el, size, cx, cy, sx, sy) {
-      el.style.width = size + 'px';
-      el.style.height = size + 'px';
-      el.style.transform = 'translate3d(' + (cx - size / 2).toFixed(1) + 'px,' + (cy - size / 2).toFixed(1) + 'px,0) scale(' + sx.toFixed(3) + ',' + sy.toFixed(3) + ')';
+    function isLive() { return tb.classList.contains('liquid'); }
+    function tf(cx, cy, s, sx, sy) {
+      return 'translate3d(' + (cx - s.w / 2).toFixed(1) + 'px,' + (cy - s.h / 2).toFixed(1) + 'px,0) scale(' + (sx || 1).toFixed(3) + ',' + (sy || 1).toFixed(3) + ')';
     }
+    function putLens(s, cx, cy, sx, sy) {
+      lens.style.width = s.w + 'px';
+      lens.style.height = s.h + 'px';
+      lens.style.transform = tf(cx, cy, s, sx, sy);
+    }
+    // 按当前状态把透镜放到某个 tab 中心；尺寸差异交给 CSS 过渡
+    function rest(m, c) { putLens(isLive() ? m.live : m.rest, c.x, c.y + (isLive() ? 6 : 0), 1, 1); }
     function setActive(idx) {
       var buttons = bs();
       for (var i = 0; i < buttons.length; i++) {
@@ -1398,59 +1434,75 @@
       curIdx = idx;
     }
     function cancelAnims() {
-      for (var i = 0; i < anims.length; i++) { try { anims[i].cancel(); } catch (err) {} }
+      for (var i = 0; i < anims.length; i++) {
+        try { anims[i].onfinish = anims[i].oncancel = null; anims[i].cancel(); } catch (err) {}
+      }
       anims = []; animating = false;
     }
-    // 弹性「duang」：透镜轻微过冲回弹，蓝色圆拉长→压扁→归位
-    function springTo(m, fromLens, fromInk, toIdx) {
+    // 液态玻璃只在手指触摸 / 滑动 / 切换动画期间点亮，之后平滑收敛回静止阴影态
+    function activate() {
+      clearTimeout(liquidTimer);
+      if (!isLive()) {
+        tb.classList.add('liquid');
+        var m = metrics(), c = m.centers[curIdx];
+        if (c) putLens(m.live, c.x, c.y + 6, 1, 1);
+      }
+      refractTo(baseScale, liveLens, 240);
+    }
+    function deactivate(delay, tries) {
+      clearTimeout(liquidTimer);
+      var n = tries || 0;
+      liquidTimer = setTimeout(function () {
+        if ((drag || animating) && n < 12) { deactivate(120, n + 1); return; }
+        tb.classList.remove('liquid');
+        var m = metrics(), c = m.centers[curIdx];
+        if (c) putLens(m.rest, c.x, c.y, 1, 1);
+        refractTo(baseScale, 0, 380);
+      }, delay == null ? 420 : delay);
+    }
+    // 弹性「duang」：透镜滑行 → 过冲拉长 → 压扁回弹；选中态靠图标/文字变色，不叠圆底
+    function springTo(m, fromX, fromY, toIdx) {
       cancelAnims();
+      activate();
       var c = m.centers[toIdx];
       if (!c) return;
-      var ls = m.lensSize, is = m.inkSize, ly = c.y + 6;
-      var dl = c.x - fromLens.x, di = c.x - fromInk.x;
-      var overL = c.x + Math.max(-14, Math.min(14, dl * 0.16));
-      var overI = c.x + Math.max(-22, Math.min(22, di * 0.24));
+      var s = m.live, ly = c.y + 6;
+      var over = c.x + Math.max(-14, Math.min(14, (c.x - fromX) * 0.16));
       setActive(toIdx);
+      // 先把内联样式落到最终位置：动画无 fill，结束回落时不会有一帧跳变
+      putLens(s, c.x, ly, 1, 1);
+      if (!lens.animate || reduceMotion) { deactivate(320); return; }
       animating = true;
-      if (!lens.animate || reduceMotion) {
-        put(lens, ls, c.x, ly, 1, 1);
-        put(ink, is, c.x, c.y, 1, 1);
-        animating = false;
-        refract(baseScale);
-        return;
-      }
-      var lensFrames = [
-        { transform: 'translate3d(' + (fromLens.x - ls / 2).toFixed(1) + 'px,' + (fromLens.y - ls / 2).toFixed(1) + 'px,0) scale(1,1)' },
-        { transform: 'translate3d(' + (overL - ls / 2).toFixed(1) + 'px,' + (ly - ls / 2).toFixed(1) + 'px,0) scale(1.13,.91)', offset: .55 },
-        { transform: 'translate3d(' + (c.x - ls / 2).toFixed(1) + 'px,' + (ly - ls / 2).toFixed(1) + 'px,0) scale(.95,1.04)', offset: .8 },
-        { transform: 'translate3d(' + (c.x - ls / 2).toFixed(1) + 'px,' + (ly - ls / 2).toFixed(1) + 'px,0) scale(1,1)' }
+      var frames = [
+        { transform: tf(fromX, fromY, s, 1, 1) },
+        { transform: tf(over, ly, s, 1.13, .91), offset: .55 },
+        { transform: tf(c.x, ly, s, .95, 1.04), offset: .8 },
+        { transform: tf(c.x, ly, s, 1, 1) }
       ];
-      var inkFrames = [
-        { transform: 'translate3d(' + (fromInk.x - is / 2).toFixed(1) + 'px,' + (fromInk.y - is / 2).toFixed(1) + 'px,0) scale(1,1)' },
-        { transform: 'translate3d(' + (overI - is / 2).toFixed(1) + 'px,' + (c.y - is / 2).toFixed(1) + 'px,0) scale(1.32,.78)', offset: .52 },
-        { transform: 'translate3d(' + (c.x - is / 2).toFixed(1) + 'px,' + (c.y - is / 2).toFixed(1) + 'px,0) scale(.86,1.14)', offset: .78 },
-        { transform: 'translate3d(' + (c.x - is / 2).toFixed(1) + 'px,' + (c.y - is / 2).toFixed(1) + 'px,0) scale(1,1)' }
-      ];
-      var a1 = lens.animate(lensFrames, { duration: 480, easing: 'cubic-bezier(.22,.75,.3,1)' });
-      var a2 = ink.animate(inkFrames, { duration: 520, easing: 'cubic-bezier(.22,.75,.3,1)' });
-      anims = [a1, a2];
-      a2.onfinish = a2.oncancel = function () {
+      var a = lens.animate(frames, { duration: 480, easing: 'cubic-bezier(.22,.75,.3,1)' });
+      anims = [a];
+      // onfinish 兜底：即使 WAAPI 回调未派发，也一定收尾收敛
+      var done = false;
+      function finishSpring() {
+        if (done || anims.indexOf(a) === -1) return;
+        done = true;
+        // 先把内联样式落到当前状态的正确值，再取消动画，避免残留动画覆盖定位
+        var mm = metrics(), cc = mm.centers[curIdx];
+        if (cc) putLens(isLive() ? mm.live : mm.rest, cc.x, cc.y + (isLive() ? 6 : 0), 1, 1);
+        try { if (a.playState !== 'finished') a.cancel(); } catch (err) {}
         animating = false; anims = [];
-        put(lens, ls, c.x, ly, 1, 1);
-        put(ink, is, c.x, c.y, 1, 1);
-        refract(baseScale);
-      };
-      refract(baseScale + 12);
-      setTimeout(function () { if (animating) refract(baseScale + 4); }, 220);
+        deactivate(180);
+        refractTo(baseScale, liveLens, 260);
+      }
+      a.onfinish = finishSpring;
+      setTimeout(finishSpring, 640);
     }
     function sync(idx) {
       if (drag || animating || !lens) return;
       if (getComputedStyle(tb).display === 'none') return;
       var m = metrics(), c = m.centers[idx];
       setActive(idx);
-      if (!c) return;
-      put(lens, m.lensSize, c.x, c.y + 6, 1, 1);
-      put(ink, m.inkSize, c.x, c.y, 1, 1);
+      if (c) rest(m, c);
     }
     dropletController = {
       sync: sync,
@@ -1458,7 +1510,7 @@
         if (drag || !lens || idx === curIdx || getComputedStyle(tb).display === 'none') return;
         var m = metrics(), from = m.centers[curIdx];
         if (!from) return;
-        springTo(m, { x: from.x, y: from.y + 6 }, { x: from.x, y: from.y }, idx);
+        springTo(m, from.x, from.y + 6, idx);
       }
     };
     tb.addEventListener('pointerdown', function (e) {
@@ -1468,14 +1520,15 @@
       var buttons = bs(), idx = -1;
       for (var i = 0; i < buttons.length; i++) if (buttons[i] === btn) { idx = i; break; }
       if (idx < 0) return;
-      var m = metrics(), c = m.centers[idx];
+      var m = metrics(), c = m.centers[curIdx] || m.centers[idx];
+      activate();
       drag = {
         id: e.pointerId, startX: e.clientX, startY: e.clientY,
         lastX: e.clientX, lastT: performance.now(), vel: 0,
         startIdx: idx, m: m,
-        startLens: { x: c.x, y: c.y + 6 }, startInk: { x: c.x, y: c.y },
-        lensX: c.x, inkX: c.x, active: false,
-        lsx: 1, lsy: 1, isx: 1, isy: 1
+        startLens: { x: c.x, y: c.y + 6 },
+        lensX: c.x, active: false,
+        lsx: 1, lsy: 1
       };
     }, { passive: true });
     tb.addEventListener('pointermove', function (e) {
@@ -1496,13 +1549,9 @@
       var min = drag.m.centers[0].x, max = drag.m.centers[drag.m.n - 1].x;
       var speed = Math.min(Math.abs(drag.vel), 1.4);
       drag.lensX = Math.max(min, Math.min(max, drag.startLens.x + dx));
-      drag.inkX = Math.max(min, Math.min(max, drag.startInk.x + dx * 0.94));
       drag.lsx = reduceMotion ? 1 : 1 + speed * 0.24;
       drag.lsy = reduceMotion ? 1 : 1 - speed * 0.07;
-      drag.isx = reduceMotion ? 1 : 1 + speed * 0.34;
-      drag.isy = reduceMotion ? 1 : 1 - speed * 0.14;
-      put(lens, drag.m.lensSize, drag.lensX, drag.startLens.y, drag.lsx, drag.lsy);
-      put(ink, drag.m.inkSize, drag.inkX, drag.startInk.y, drag.isx, drag.isy);
+      putLens(drag.m.live, drag.lensX, drag.startLens.y, drag.lsx, drag.lsy);
       var idx = 0, best = 1e9;
       for (var i = 0; i < drag.m.n; i++) {
         var dist = Math.abs(drag.m.centers[i].x - drag.lensX);
@@ -1514,20 +1563,20 @@
         buttons[j].classList.toggle('drop-over', j === idx);
       }
       curIdx = idx;
-      refract(baseScale + (reduceMotion ? 0 : speed * 14));
+      refractNow(baseScale + (reduceMotion ? 0 : speed * 10), liveLens + (reduceMotion ? 0 : speed * 6));
     }, { passive: true });
     function finish(e, cancelled) {
       if (!drag || e.pointerId !== drag.id) return;
       var d = drag;
       drag = null;
       try { tb.releasePointerCapture(e.pointerId); } catch (err) {}
-      if (!d.active) return;
+      if (!d.active) { deactivate(260); return; }
       tb.classList.remove('dragging');
       var target = cancelled ? d.startIdx : curIdx;
       tabSuppressClick = true;
       clearTimeout(suppressTimer);
       suppressTimer = setTimeout(function () { tabSuppressClick = false; }, 400);
-      springTo(d.m, { x: d.lensX, y: d.startLens.y }, { x: d.inkX, y: d.startInk.y }, target);
+      springTo(d.m, d.lensX, d.startLens.y, target);
       go(NAV[target].h);
     }
     tb.addEventListener('pointerup', function (e) { finish(e, false); }, { passive: true });

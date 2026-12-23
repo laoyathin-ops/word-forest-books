@@ -7,7 +7,7 @@
   --shadow:0 4px 20px rgba(32,64,44,.08); --shadow2:0 10px 36px rgba(32,64,44,.14);
   --radius:16px;
   /* iOS 26 液态玻璃：半透明层 + 亮边 + 菲涅尔内光 + 临界阻尼缓动 */
-  --glass:rgba(255,255,255,.62); --glass-tab:rgba(255,255,255,.26);
+  --glass:rgba(255,255,255,.62); --glass-tab:rgba(255,255,255,.26); --glass-tab-rest:rgba(255,255,255,.82);
   --glass-edge:rgba(255,255,255,.72); --glass-inner:rgba(255,255,255,.34);
   --glass-tint:rgba(47,107,79,.14);
   --ease:cubic-bezier(.32,.72,0,1); --spring:cubic-bezier(.2,1.12,.3,1);
@@ -22,7 +22,7 @@ html[data-theme="dark"]{
   --line:#2c3d32; --brand:#6cbf8d; --brand2:#7ed09c; --brandsoft:#23392b;
   --accent:#dfa85c; --danger:#e07a6c; --warn:#e0b45e; --ok:#6cbf8d;
   --shadow:0 4px 20px rgba(0,0,0,.28); --shadow2:0 10px 36px rgba(0,0,0,.4);
-  --glass:rgba(26,40,32,.62); --glass-tab:rgba(26,40,32,.42);
+  --glass:rgba(26,40,32,.62); --glass-tab:rgba(26,40,32,.42); --glass-tab-rest:rgba(26,40,32,.82);
   --glass-edge:rgba(255,255,255,.16); --glass-inner:rgba(255,255,255,.07);
   --glass-tint:rgba(108,191,141,.20);
   --ambient:
@@ -330,22 +330,28 @@ html[data-lg="on"] .modal-box{
   .flash .cn{font-size:1.18rem}
   .acts{gap:8px}
   .acts button{padding:12px 4px;font-size:.88rem}
-  /* iOS 26 液态玻璃：极透明玻璃条，靠背景折射与细亮边成立，不是实心白底 */
+  /* 静止态：偏实心的白胶囊 + 一块柔和阴影圆；只有触摸/滑动才点亮成液态玻璃 */
   .tabbar{
     display:flex;position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));
     max-width:430px;margin:0 auto;z-index:30;
-    background:var(--glass-tab);-webkit-backdrop-filter:blur(18px) saturate(165%);backdrop-filter:blur(18px) saturate(165%);
+    background:var(--glass-tab-rest);-webkit-backdrop-filter:blur(20px) saturate(150%);backdrop-filter:blur(20px) saturate(150%);
     border:1px solid var(--glass-edge);border-radius:30px;padding:7px 7px;
-    box-shadow:0 8px 28px rgba(12,30,18,.12),inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(255,255,255,.3);
+    box-shadow:0 8px 26px rgba(12,30,18,.14),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(255,255,255,.35);
     touch-action:pan-y;
-    transition:transform .38s var(--ease),padding .38s var(--ease),box-shadow .38s var(--ease);
+    transition:background-color .42s var(--ease),box-shadow .42s var(--ease),transform .38s var(--ease),padding .38s var(--ease);
   }
-  /* 圆形玻璃透镜：直径略大于栏高，上下微溢；多层同心亮环 + 色散，折射背景随它移动 */
+  /* 选中块：静止是栏内的圆角阴影，玻璃高光/色散/折射由 .liquid 点亮并涨成溢出圆 */
   .tab-lens{
     position:absolute;top:0;left:0;width:0;height:0;z-index:0;pointer-events:none;
-    border-radius:50%;opacity:1;
+    border-radius:20px;opacity:1;
+    background:radial-gradient(circle at 34% 24%,rgba(255,255,255,.78),rgba(226,237,229,.46) 62%,rgba(204,221,210,.24) 100%);
+    box-shadow:0 3px 12px rgba(20,44,30,.1),inset 0 1px 2px rgba(255,255,255,.85),inset 0 -3px 8px rgba(47,107,79,.05);
+    transition:border-radius .4s var(--ease),box-shadow .4s var(--ease);
+    will-change:transform,width,height;
+  }
+  .tab-lens::before{
+    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;
     background:radial-gradient(circle at 32% 22%,rgba(255,255,255,.4),rgba(255,255,255,.08) 56%,rgba(255,255,255,.02) 100%);
-    -webkit-backdrop-filter:blur(2px) brightness(1.06) saturate(145%);backdrop-filter:blur(2px) brightness(1.06) saturate(145%);
     box-shadow:
       inset 0 0 0 1px rgba(255,255,255,.95),
       inset 0 0 0 3px rgba(255,255,255,.26),
@@ -354,47 +360,52 @@ html[data-lg="on"] .modal-box{
       0 0 0 1px rgba(255,255,255,.5),
       0 0 0 3px rgba(255,255,255,.12),
       0 6px 16px rgba(20,44,30,.08);
-    will-change:transform,width,height;
+    transition:opacity .42s var(--ease);
   }
   .tab-lens::after{
     content:"";position:absolute;inset:-2px;border-radius:inherit;pointer-events:none;padding:1px;
     background:conic-gradient(from 210deg,rgba(255,120,160,.2),rgba(255,255,255,.7) 25%,rgba(120,220,255,.2) 55%,rgba(255,230,140,.16) 80%,rgba(255,120,160,.2));
-    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:.72;
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;
+    opacity:0;transition:opacity .42s var(--ease);
   }
-  html[data-lg="on"] .tab-lens{
-    -webkit-backdrop-filter:url(#lg-lens) blur(.6px) brightness(1.05) saturate(135%);
-    backdrop-filter:url(#lg-lens) blur(.6px) brightness(1.05) saturate(135%);
+  html[data-lg="on"] .tabbar.liquid .tab-lens{
+    -webkit-backdrop-filter:blur(2px) brightness(1.02) saturate(125%);
+    backdrop-filter:url(#lg-lens) blur(.6px) brightness(1.03) saturate(130%);
   }
   html[data-theme="dark"] .tab-lens{
+    background:radial-gradient(circle at 34% 24%,rgba(255,255,255,.14),rgba(255,255,255,.05) 62%,transparent 100%);
+    box-shadow:0 4px 16px rgba(0,0,0,.3),inset 0 1px 2px rgba(255,255,255,.1),inset 0 -3px 8px rgba(0,0,0,.18);
+  }
+  html[data-theme="dark"] .tab-lens::before{
     background:radial-gradient(circle at 32% 22%,rgba(255,255,255,.18),rgba(255,255,255,.04) 58%,transparent 100%);
     box-shadow:
-      inset 0 0 0 1px rgba(255,255,255,.32),
-      inset 0 0 0 3px rgba(255,255,255,.08),
-      inset 0 0 12px 2px rgba(255,255,255,.1),
-      0 0 0 1px rgba(255,255,255,.14),
-      0 6px 18px rgba(0,0,0,.28);
+      inset 0 0 0 1px rgba(255,255,255,.32),inset 0 0 0 3px rgba(255,255,255,.08),
+      inset 0 0 12px 2px rgba(255,255,255,.1),0 0 0 1px rgba(255,255,255,.14),0 6px 18px rgba(0,0,0,.28);
   }
-  /* 蓝色液体圆底：跟图标走，切换时像水滴被拽过去 */
-  .tab-ink{
-    position:absolute;top:0;left:0;width:0;height:0;z-index:0;pointer-events:none;
-    border-radius:50%;background:var(--brand);
-    box-shadow:0 2px 8px rgba(47,107,79,.26),inset 0 1px 0 rgba(255,255,255,.28);
-    will-change:transform,width,height;
-  }
+  /* 选中态不叠色块：只靠图标与文字变色，静止/液态都一样 */
+  /* 盖住 .lg-surface 在 Chromium 下的常驻折射：静止时 tabbar 不折射 */
   html[data-lg="on"] .tabbar{
+    background:var(--glass-tab-rest);
+    -webkit-backdrop-filter:blur(20px) saturate(150%);backdrop-filter:blur(20px) saturate(150%);
+  }
+  html[data-lg="on"] .tabbar.liquid{
     background:linear-gradient(180deg,rgba(255,255,255,.08),transparent),var(--glass-tab);
     -webkit-backdrop-filter:blur(14px) saturate(160%);
     backdrop-filter:url(#lg-refract) blur(5px) saturate(175%);
   }
-  .tabbar::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:1px;background:conic-gradient(from 0deg,rgba(255,120,160,.16),rgba(120,220,255,.14),rgba(255,230,140,.12),rgba(255,120,160,.16));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:.75}
-  .tabbar button{position:relative;z-index:1;flex:1;border:0;background:none;color:var(--text2);font-size:.64rem;letter-spacing:.01em;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;border-radius:20px;transition:color .22s ease,transform .26s var(--spring)}
-  .tabbar button .ico{width:20px;height:20px;transition:color .2s ease,transform .3s var(--spring)}
+  .tabbar.liquid{background:var(--glass-tab)}
+  .tabbar.liquid .tab-lens{border-radius:50%}
+  .tabbar.liquid .tab-lens::before{opacity:1}
+  .tabbar.liquid .tab-lens::after{opacity:.72}
+  .tabbar::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:1px;background:conic-gradient(from 0deg,rgba(255,120,160,.16),rgba(120,220,255,.14),rgba(255,230,140,.12),rgba(255,120,160,.16));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:.18;transition:opacity .42s var(--ease)}
+  .tabbar.liquid::after{opacity:.75}
+  .tabbar button{position:relative;z-index:1;flex:1;border:0;background:none;color:var(--text);font-size:.64rem;letter-spacing:.01em;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;border-radius:20px;transition:color .22s ease,transform .26s var(--spring)}
+  .tabbar button .ico{width:20px;height:20px;transition:color .3s ease,transform .3s var(--spring),stroke-width .3s ease}
   .tabbar button.on{color:var(--brand);font-weight:600;background:none;box-shadow:none}
-  .tabbar button.on .ico{color:#fff;transform:scale(1.04)}
-  html[data-theme="dark"] .tabbar button.on .ico{color:#102018}
+  .tabbar button.on .ico{color:var(--brand);stroke-width:2.15;transform:scale(1.06)}
   .tabbar button.drop-over{color:var(--brand)}
-  .tabbar button.drop-over .ico{color:#fff}
-  .tabbar.dragging button.on{color:var(--text2);font-weight:400}
+  .tabbar.liquid button.on{font-weight:700}
+  .tabbar.liquid button.on .ico,.tabbar.liquid button.drop-over .ico{color:var(--brand);stroke-width:2.3;transform:scale(1.08)}
   .tabbar button:active:not(:disabled){transform:scale(.9);transition:transform .07s ease-out,color .12s ease}
   .tabbar.compact{padding:5px 7px;transform:scale(.96);box-shadow:0 6px 22px rgba(12,30,18,.14),inset 0 1px 0 var(--glass-inner)}
   .tabbar.compact button{padding:4px 0;font-size:.6rem}
@@ -419,6 +430,9 @@ html[data-lg="on"] .modal-box{
   html[data-lg="on"] .lg-surface,html[data-lg="on"] .modal-box,html[data-lg="on"] .tabbar,html[data-lg="on"] .tab-lens{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--surface)}
   .topbar,.tabbar{background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none}
   .tab-lens{background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+  html[data-lg="on"] .tabbar.liquid,.tabbar.liquid{background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none}
+  .tabbar.liquid .tab-lens::before,.tabbar.liquid .tab-lens::after,.tabbar.liquid::after{display:none}
+  html[data-lg="on"] .tabbar.liquid .tab-lens{backdrop-filter:none;-webkit-backdrop-filter:none}
   .modal-mask{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(14,26,18,.62)}
   .lg-surface::after,.modal-box::after,.tabbar::after{display:none}
 }
