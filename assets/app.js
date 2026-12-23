@@ -18,6 +18,7 @@
     { h: '#/stats', t: '统计', i: 'stats' },
     { h: '#/settings', t: '设置', i: 'settings' }
   ];
+  var dropletController = null;
   // 统一内联 SVG 图标：24x24 网格、1.85 线宽、圆头圆角，跟随文字色；不依赖字体或外部图标库
   var ICONS = {
     books: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 7h7"/>',
@@ -693,10 +694,20 @@
     document.getElementById('nav').innerHTML = NAV.map(function (n) {
       return '<button data-action="go" data-hash="' + n.h + '" class="' + (n.h === '#/' + cur ? 'on' : '') + '">' + n.t + '</button>';
     }).join('');
-    document.getElementById('tabbar').innerHTML = '<div class="tab-droplet" id="tabDroplet" aria-hidden="true"></div>' +
-      NAV.map(function (n) {
-        return '<button data-action="go" data-hash="' + n.h + '" class="' + (n.h === '#/' + cur ? 'on' : '') + '">' + ico(n.i) + '<span>' + n.t + '</span></button>';
-      }).join('');
+    var tb = document.getElementById('tabbar');
+    // 液滴常驻，不随切页重建，避免旧高亮与液滴叠成残影
+    if (!tb.querySelector('button')) {
+      tb.innerHTML = '<div class="tab-droplet" id="tabDroplet" aria-hidden="true"></div>' +
+        NAV.map(function (n) {
+          return '<button data-action="go" data-hash="' + n.h + '" class="' + (n.h === '#/' + cur ? 'on' : '') + '">' + ico(n.i) + '<span>' + n.t + '</span></button>';
+        }).join('');
+    } else {
+      var bs = tb.querySelectorAll('button');
+      for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', NAV[i].h === '#/' + cur);
+    }
+    if (dropletController) {
+      for (var k = 0; k < NAV.length; k++) if (NAV[k].h === '#/' + cur) { dropletController.sync(k); break; }
+    }
   }
   function head(title, desc, right) {
     return '<div class="page-head"><div><h1>' + esc(title) + '</h1><p>' + esc(desc) + '</p></div>' +
@@ -1103,7 +1114,14 @@
     }
     var a = t.getAttribute('data-action'), id = t.getAttribute('data-id');
     switch (a) {
-      case 'go': go(t.getAttribute('data-hash')); break;
+      case 'go': {
+        var hash = t.getAttribute('data-hash');
+        if (dropletController && t.closest('#tabbar')) {
+          for (var ti = 0; ti < NAV.length; ti++) if (NAV[ti].h === hash) { dropletController.slideTo(ti); break; }
+        }
+        go(hash);
+        break;
+      }
       case 'openBook': ui.q = ''; ui.letter = ''; go('#/book/' + encodeURIComponent(id)); break;
       case 'startNew': startNew(id); break;
       case 'startReview': startReview(); break;
@@ -1337,11 +1355,15 @@
   document.addEventListener('pointerup', clearPress, { passive: true });
   document.addEventListener('pointercancel', clearPress, { passive: true });
   window.addEventListener('scroll', clearPress, { passive: true });
-  // 底部胶囊栏：按住左右拖动，液滴跟随手指滑动并弹性吸附切 tab（纯原生，Safari 自动降级）
+  // 先建好底部标签栏与液滴节点，再绑定交互（液滴需在 IIFE 初始化时已存在）
+  renderNav();
+  // 底部胶囊栏：单一液滴常驻承载选中态；点击弹性滑入、按住拖动液态跟随（纯原生，Safari 自动降级）
   (function () {
     var tb = document.getElementById('tabbar');
-    var drag = null, suppressTimer = null, baseScale = 14;
+    var drop = document.getElementById('tabDroplet');
+    var drag = null, anim = null, suppressTimer = null, baseScale = 14;
     var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var animating = false, curIdx = 0;
     function refract(scale) {
       if (document.documentElement.getAttribute('data-lg') !== 'on') return;
       var m = document.querySelector('#lg-refract feDisplacementMap');
@@ -1350,14 +1372,14 @@
     function metrics() {
       var r = tb.getBoundingClientRect();
       var pad = parseFloat(getComputedStyle(tb).paddingLeft) || 7;
-      return { left: r.left, pad: pad, w: (r.width - pad * 2) / NAV.length, n: NAV.length };
+      return { pad: pad, w: (r.width - pad * 2) / NAV.length, n: NAV.length };
     }
     function centerOf(m, i) { return m.pad + m.w * (i + 0.5); }
-    function place(drop, m, center, stretch, settling) {
+    function setPos(m, center, sx, sy, settling) {
       var w = m.w - 6, x = center - w / 2;
       drop.classList.toggle('settling', !!settling);
       drop.style.width = w + 'px';
-      drop.style.transform = 'translateX(' + x.toFixed(1) + 'px) scaleX(' + stretch.toFixed(3) + ')';
+      drop.style.transform = 'translateX(' + x.toFixed(1) + 'px) scale(' + sx.toFixed(3) + ',' + sy.toFixed(3) + ')';
     }
     function hoverTab(m, center) {
       var idx = Math.max(0, Math.min(m.n - 1, Math.round((center - m.pad) / m.w - 0.5)));
@@ -1369,6 +1391,50 @@
       var bs = tb.querySelectorAll('button');
       for (var i = 0; i < bs.length; i++) bs[i].classList.remove('drop-over');
     }
+    // 弹性「duang」：滑过去 → 轻微过冲拉长 → 压扁回弹 → 归位
+    function animateTo(m, fromCenter, toIdx, fromSx, fromSy) {
+      if (anim) { try { anim.cancel(); } catch (err) {} anim = null; }
+      var c = centerOf(m, toIdx), w = m.w - 6;
+      var delta = c - fromCenter;
+      var over = c + Math.max(-16, Math.min(16, delta * 0.16));
+      animating = true;
+      curIdx = toIdx;
+      var frames = [
+        { transform: 'translateX(' + (fromCenter - w / 2).toFixed(1) + 'px) scale(' + (fromSx || 1).toFixed(3) + ',' + (fromSy || 1).toFixed(3) + ')' },
+        { transform: 'translateX(' + (over - w / 2).toFixed(1) + 'px) scale(1.14,.9)', offset: .56 },
+        { transform: 'translateX(' + (c - w / 2).toFixed(1) + 'px) scale(.94,1.05)', offset: .8 },
+        { transform: 'translateX(' + (c - w / 2).toFixed(1) + 'px) scale(1,1)' }
+      ];
+      if (drop.animate && !reduceMotion) {
+        anim = drop.animate(frames, { duration: 460, easing: 'cubic-bezier(.22,.75,.3,1)' });
+        anim.onfinish = anim.oncancel = function () {
+          animating = false; anim = null;
+          setPos(m, c, 1, 1, false);
+          refract(baseScale);
+        };
+        refract(baseScale + 12);
+        setTimeout(function () { if (animating) refract(baseScale + 4); }, 200);
+      } else {
+        setPos(m, c, 1, 1, false);
+        animating = false;
+        refract(baseScale);
+      }
+    }
+    function sync(idx) {
+      if (drag || animating || !drop) return;
+      if (getComputedStyle(tb).display === 'none') return;
+      curIdx = idx;
+      var m = metrics();
+      setPos(m, centerOf(m, idx), 1, 1, false);
+    }
+    dropletController = {
+      sync: sync,
+      slideTo: function (idx) {
+        if (drag || !drop || idx === curIdx || getComputedStyle(tb).display === 'none') return;
+        var m = metrics();
+        animateTo(m, centerOf(m, curIdx), idx, 1, 1);
+      }
+    };
     tb.addEventListener('pointerdown', function (e) {
       if (e.pointerType === 'mouse' || getComputedStyle(tb).display === 'none') return;
       var btn = e.target.closest && e.target.closest('button');
@@ -1381,7 +1447,7 @@
         id: e.pointerId, startX: e.clientX, startY: e.clientY,
         lastX: e.clientX, lastT: performance.now(), vel: 0,
         startIdx: idx, startCenter: c, m: m, center: c,
-        active: false, drop: document.getElementById('tabDroplet')
+        active: false, sx: 1, sy: 1
       };
     }, { passive: true });
     tb.addEventListener('pointermove', function (e) {
@@ -1390,10 +1456,11 @@
       if (!drag.active) {
         if (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(dy)) return;
         drag.active = true;
+        if (anim) { try { anim.cancel(); } catch (err) {} anim = null; }
+        animating = false;
         clearPress();
         tb.classList.add('dragging');
         try { tb.setPointerCapture(e.pointerId); } catch (err) {}
-        if (drag.drop) { drag.drop.classList.add('on'); place(drag.drop, drag.m, drag.startCenter, 1, false); }
       }
       var now = performance.now(), dt = Math.max(1, now - drag.lastT);
       var v = (e.clientX - drag.lastX) / dt;
@@ -1401,36 +1468,27 @@
       drag.lastX = e.clientX; drag.lastT = now;
       var min = centerOf(drag.m, 0), max = centerOf(drag.m, drag.m.n - 1);
       drag.center = Math.max(min, Math.min(max, drag.startCenter + dx));
-      var stretch = reduceMotion ? 1 : 1 + Math.min(Math.abs(drag.vel) * 0.3, 0.42);
-      if (drag.drop) place(drag.drop, drag.m, drag.center, stretch, false);
+      var speed = Math.min(Math.abs(drag.vel), 1.4);
+      drag.sx = reduceMotion ? 1 : 1 + speed * 0.32;
+      drag.sy = reduceMotion ? 1 : 1 - speed * 0.1;
+      setPos(drag.m, drag.center, drag.sx, drag.sy, false);
       hoverTab(drag.m, drag.center);
-      refract(baseScale + (reduceMotion ? 0 : Math.min(Math.abs(drag.vel) * 16, 16)));
+      refract(baseScale + (reduceMotion ? 0 : speed * 14));
     }, { passive: true });
     function finish(e, cancelled) {
       if (!drag || e.pointerId !== drag.id) return;
-      var d = drag, drop = d.drop;
+      var d = drag;
       drag = null;
       try { tb.releasePointerCapture(e.pointerId); } catch (err) {}
       if (!d.active) return;
       tb.classList.remove('dragging');
-      refract(baseScale);
-      var target = cancelled ? Math.round((d.startCenter - d.m.pad) / d.m.w - 0.5) : hoverTab(d.m, d.center);
-      var hash = NAV[Math.max(0, Math.min(d.m.n - 1, target))].h;
+      var target = cancelled ? d.startIdx : hoverTab(d.m, d.center);
+      target = Math.max(0, Math.min(d.m.n - 1, target));
       tabSuppressClick = true;
       clearTimeout(suppressTimer);
       suppressTimer = setTimeout(function () { tabSuppressClick = false; }, 400);
-      if (drop && !reduceMotion) {
-        place(drop, d.m, centerOf(d.m, target), 1, true);
-        setTimeout(function () {
-          drop.classList.remove('on', 'settling');
-          clearHover();
-          go(hash);
-        }, 220);
-      } else {
-        if (drop) drop.classList.remove('on');
-        clearHover();
-        go(hash);
-      }
+      animateTo(d.m, d.center, target, d.sx, d.sy);
+      go(NAV[target].h);
     }
     tb.addEventListener('pointerup', function (e) { finish(e, false); }, { passive: true });
     tb.addEventListener('pointercancel', function (e) { finish(e, true); }, { passive: true });

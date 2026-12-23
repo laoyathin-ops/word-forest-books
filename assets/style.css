@@ -340,17 +340,16 @@ html[data-lg="on"] .modal-box{
     touch-action:pan-y;
     transition:transform .38s var(--ease),padding .38s var(--ease),box-shadow .38s var(--ease);
   }
-  /* 按住拖动切 tab 的液滴高亮层 */
+  /* 常驻液滴：选中态只由它承担，不让按钮再画一层底色，杜绝残影 */
   .tab-droplet{
     position:absolute;top:4px;bottom:4px;left:0;width:0;z-index:0;pointer-events:none;
-    border-radius:20px;opacity:0;border:1px solid var(--glass-edge);
-    background:radial-gradient(circle at 30% 20%,rgba(255,255,255,.85),rgba(226,240,230,.88) 72%);
-    box-shadow:0 6px 18px rgba(32,64,44,.22),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -2px 8px rgba(47,107,79,.12);
+    border-radius:20px;opacity:1;border:1px solid var(--glass-edge);
+    background:radial-gradient(circle at 30% 20%,rgba(255,255,255,.72),rgba(220,238,226,.78) 72%);
+    box-shadow:0 4px 14px rgba(32,64,44,.14),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -2px 8px rgba(47,107,79,.1);
     will-change:transform,width;
   }
-  .tab-droplet.on{opacity:1}
   .tab-droplet.settling{transition:transform .24s var(--spring),width .24s var(--spring)}
-  .tabbar.dragging button.on{background:none;box-shadow:none}
+  .tabbar.dragging button.on{background:none;box-shadow:none;color:var(--text2);font-weight:400}
   html[data-theme="dark"] .tab-droplet{background:radial-gradient(circle at 30% 20%,rgba(255,255,255,.18),rgba(60,96,74,.88) 74%);box-shadow:0 6px 18px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.16)}
   html[data-lg="on"] .tabbar{
     background:linear-gradient(180deg,rgba(255,255,255,.12),transparent),var(--glass-tab);
@@ -360,9 +359,9 @@ html[data-lg="on"] .modal-box{
   .tabbar::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:1px;background:conic-gradient(from 0deg,rgba(255,120,160,.15),rgba(120,220,255,.14),rgba(255,230,140,.12),rgba(255,120,160,.15));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:.6}
   .tabbar button{position:relative;z-index:1;flex:1;border:0;background:none;color:var(--text2);font-size:.64rem;letter-spacing:.01em;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 0;border-radius:20px;transition:background-color .25s var(--ease),color .2s ease,transform .26s var(--spring)}
   .tabbar button.drop-over{color:var(--brand)}
-  .tabbar button:active:not(:disabled){transform:scale(.9);transition:transform .07s ease-out,background-color .12s ease,color .12s ease;background:var(--brandsoft);box-shadow:inset 0 2px 6px rgba(20,44,30,.12)}
+  .tabbar button:active:not(:disabled){transform:scale(.9);transition:transform .07s ease-out,color .12s ease}
   .tabbar button .ico{width:20px;height:20px}
-  .tabbar button.on{color:var(--brand);font-weight:600;background:var(--glass-tint);box-shadow:inset 0 1px 0 var(--glass-inner)}
+  .tabbar button.on{color:var(--brand);font-weight:600;background:none;box-shadow:none}
   .tabbar.compact{padding:4px 7px;transform:scale(.96);box-shadow:0 6px 22px rgba(12,30,18,.14),inset 0 1px 0 var(--glass-inner)}
   .tabbar.compact button{padding:3px 0;font-size:.6rem}
   .footnote{padding-bottom:8px}
@@ -403,5 +402,5 @@ button.is-pressed:not(:disabled){transform:scale(.94);transition:transform .07s 
 .acts button.is-pressed:not(:disabled){transform:scale(.92);box-shadow:inset 0 2px 8px rgba(20,44,30,.16);filter:brightness(.96)}
 .dict-play.is-pressed:not(:disabled){transform:scale(.9);transition:transform .07s ease-out,box-shadow .12s ease;box-shadow:0 3px 10px rgba(32,64,44,.1),inset 0 3px 10px rgba(47,107,79,.2);filter:brightness(.96)}
 @media(max-width:720px){
-  .tabbar button.is-pressed:not(:disabled){transform:scale(.9);transition:transform .07s ease-out,background-color .12s ease,color .12s ease;background:var(--brandsoft);box-shadow:inset 0 2px 6px rgba(20,44,30,.12)}
+  .tabbar button.is-pressed:not(:disabled){transform:scale(.9);transition:transform .07s ease-out,color .12s ease}
 }
