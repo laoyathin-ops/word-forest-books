@@ -157,9 +157,27 @@
     canvas.className='wf-refraction';canvas.setAttribute('aria-hidden','true');
     const glyphs=canvas2d(),scene=canvas2d(),a11y=matchMedia('(prefers-reduced-transparency:reduce),(forced-colors:active),(prefers-contrast:more)');
     let gl,program,locations={},textures=[],broken=false,visible=false,dirty=true,key='',pageKey='',ratio=2;
-    let ink,accent,origin=0;
+    let ink,accent,origin=0,scrolling=false,settleTimer=0;
+    // Safari scrolls the page on a separate timeline. Never show a stale
+    // captured strip over the live CSS backdrop while content is moving.
+    function settle(){
+      clearTimeout(settleTimer);
+      if(!scrolling)return;
+      scrolling=false;
+      dirty=true;
+      wake();
+    }
+    function moving(){
+      if(!visible)return;
+      if(!scrolling){
+        scrolling=true;
+        bar.classList.add('wf-scrolling');
+      }
+      clearTimeout(settleTimer);
+      settleTimer=setTimeout(settle,115);
+    }
     function off(){
-      if(visible){bar.classList.remove('wf-refracting','wf-optics');visible=false}
+      if(visible){bar.classList.remove('wf-refracting','wf-optics','wf-scrolling');visible=false;scrolling=false;clearTimeout(settleTimer)}
       return false;
     }
     function init(){
@@ -203,6 +221,10 @@
     function render(width,height,pitch,dx,sx,sy,bx,by,light,selected,tint,power,drift,span,offset,capX){
       if(broken||!power||a11y.matches)return off();
       const raised=light>=.008&&selected>=0;
+      if(scrolling&&!raised){
+        bar.classList.remove('wf-refracting');
+        return true;
+      }
       if(!raised)light=0;
       try{
         if(!gl)init();
@@ -236,6 +258,7 @@
         gl.drawArrays(gl.TRIANGLES,0,3);
         if(!visible){visible=true;bar.classList.add('wf-optics')}
         bar.classList.toggle('wf-refracting',raised);
+        if(!scrolling)bar.classList.remove('wf-scrolling');
         return true;
       }catch(e){bar.dataset.optics='fallback';broken=true;console.warn('Using CSS lens:',e.message);return off()}
     }
@@ -248,7 +271,7 @@
     a11y.addEventListener('change',invalidate);
     canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();broken=true;off();wake()});
     canvas.addEventListener('webglcontextrestored',()=>{broken=false;gl=null;key='';invalidate()});
-    return {render,off};
+    return {render,off,moving,settle};
   };
 })();
 
@@ -433,6 +456,7 @@
     bar.addEventListener('pointerdown',e=>{
       if(!e.isPrimary||e.button!==0||drag||!width)return;
       const b=e.target.closest('button');if(!b)return;demo=false;
+      optics.settle();
       const i=buttons.indexOf(b),r=b.getBoundingClientRect();
       const bias=clamp((e.clientX-r.left)/r.width-.5,-.5,.5);
       drag={id:e.pointerId,x:e.clientX,y:e.clientY,i,moving:false,bias,offset:bias};
@@ -481,14 +505,24 @@
       const to={ArrowLeft:(i+end)%(end+1),ArrowRight:(i+1)%(end+1),Home:0,End:end}[e.key];
       if(typeof to==='number'){e.preventDefault();buttons[to].focus({preventScroll:true})}
     });
-    function scroll(){
+    function scroll(event){
       const y=window.scrollY;
+      if(event&&width&&power&&!drag&&!demo)optics.moving();
       const next=y>76?1:y<28?0:collapsed;
-      if(power||demo)wake();if(next!==collapsed){collapsed=next;wake()}
+      if(next!==collapsed){collapsed=next;wake()}
     }
     window.addEventListener('scroll',scroll,{passive:true});
     window.addEventListener('blur',()=>{if(!demo)cancel()});
-    window.addEventListener('resize',measure);
+    // A burst of programmatic scrolls can emit scrollend on every frame.
+    // Only restore the sampled glass after an actual pause in movement.
+    // A toolbar height change doesn't change the measured width of the tabs.
+    let layoutWidth=window.innerWidth;
+    window.addEventListener('resize',()=>{
+      if(layoutWidth!==window.innerWidth||!window.ResizeObserver){
+        layoutWidth=window.innerWidth;
+        measure();
+      }else if(width&&!drag&&!demo)optics.moving();
+    });
     window.addEventListener('pageshow',measure);
     if(window.ResizeObserver)new ResizeObserver(measure).observe(bar);
     motion.addEventListener('change',()=>{cancel();wake()});

@@ -15,7 +15,7 @@
   #tabbar {
     --side:max(clamp(16px,4.6vw,22px),env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));
     --bottom:max(16px,calc(env(safe-area-inset-bottom,0px) - 9px));
-    --ink:#161a19;--accent-tab:#00714b;--fill:250,252,251;--fog:247,249,247;
+    --ink:#161a19;--accent-tab:#00714b;--fill:250,252,251;
     --tint:.49;--blur:14px;--dark-add:0;--shade:15,29,24;--depth:.083;
     --rim:rgba(255,255,255,.96);--trace:rgba(16,30,24,.095);
     --hi:rgba(255,255,255,.82);--shine:rgba(255,255,255,.52);
@@ -30,16 +30,11 @@
     transform-origin:center;isolation:isolate;
   }
   html[data-theme="dark"] #tabbar{
-    --ink:#f5f6f5;--accent-tab:#91f4bf;--fill:26,30,29;--fog:15,22,19;
+    --ink:#f5f6f5;--accent-tab:#91f4bf;--fill:26,30,29;
     --dark-add:.09;--shade:255,255,255;--depth:.14;--rim:rgba(255,255,255,.38);
     --trace:rgba(255,255,255,.09);--hi:rgba(255,255,255,.27);--shine:rgba(255,255,255,.13);
     --lift-shade:rgba(0,0,0,.33);--drop:rgba(0,0,0,.35);--glint:rgba(255,255,255,.28);
     --low:rgba(255,255,255,.065);--wash:rgba(42,79,60,.21);--lens-low:rgba(0,0,0,.25);
-  }
-  #tabbar::before {
-    content:"";pointer-events:none;position:absolute;z-index:-2;
-    left:50%;transform:translateX(-50%);width:100vw;bottom:calc(-1 * var(--bottom) - 12px);height:calc(98px + var(--bottom));
-    background:linear-gradient(to top,rgba(var(--fog),.66),rgba(var(--fog),.17) 32%,rgba(var(--fog),0) 95%);
   }
   #tabbar .wf-plate,#tabLens {
     position:absolute;pointer-events:none;top:0;left:0;width:100%;height:100%;
@@ -129,3 +124,6 @@
 #tabbar.wf-optics .wf-refraction{display:block;z-index:0}
 #tabbar.wf-optics .wf-edge{display:none}
 #tabbar.wf-refracting .wf-symbol{opacity:0}
+#tabbar .wf-refraction{transition:opacity .14s ease-out}
+#tabbar.wf-scrolling:not(.wf-refracting) .wf-refraction{opacity:0;transition:none}
+#tabbar.wf-refracting .wf-refraction{transition:none}

@@ -737,21 +737,41 @@
   function overviewHtml() {
     var g = globalStat(), d = S.stats.days[today()] || { new: 0, review: 0 };
     return '<div class="overview">' +
-      '<div class="ov"><div class="n">' + (d.new + d.review) + '</div><div class="l">今日已学 / 复习</div></div>' +
+      '<div class="ov"><div class="n">' + (d.new + d.review) + '</div><div class="l">今日练习</div></div>' +
       '<div class="ov"><div class="n">' + dueList().length + '</div><div class="l">待复习</div></div>' +
       '<div class="ov"><div class="n">' + g.mastered + '</div><div class="l">已掌握</div></div>' +
-      '<div class="ov"><div class="n">' + streak() + '</div><div class="l">连续打卡（天）</div></div>' +
+      '<div class="ov"><div class="n">' + streak() + '</div><div class="l">连续天数</div></div>' +
       '</div>';
   }
+  function chapterInfo(b) {
+    var chapter = /^(.+?单元)\s+(.+?)\s+(\d+(?:\.\d+)+)（(第[^）]+页)）$/.exec(b.name);
+    return { title:chapter ? chapter[2] : b.name,
+      details:chapter ? [chapter[1],chapter[3],chapter[4]].join(' · ') : '' };
+  }
+  function bookHeading(b) {
+    var color = b.color || '#3f7d5d';
+    // Give cloud books stable cover colours without changing their data.
+    if (b.source === 'file') {
+      var covers = ['#94612d','#386791','#347263','#65538a','#9c5049','#49658b'];
+      color = covers[parseInt(hashId(b.name),36) % covers.length] || color;
+    }
+    var info = chapterInfo(b), title = info.title, details = info.details;
+    var subtitle = b.source === 'file' && /^录入词库 · /.test(b.subtitle || '') ? '' : b.subtitle;
+    return '<div class="book-cover" aria-hidden="true" style="background-color:' + esc(color) + '">' + esc(shortName(b)) +
+      '<svg viewBox="0 0 60 31" preserveAspectRatio="none"><circle cx="44" cy="7" r="4" fill="white" opacity=".62"/>' +
+      '<path d="M0 25 23 6l12 9 9-4 16 10v11H0Z" fill="white" opacity=".25"/>' +
+      '<path d="M0 13l25 9 13-3 22-7v20H0Z" fill="white" opacity=".30"/></svg></div>' +
+      '<div class="book-meta"><h3>' + esc(title) + '</h3>' +
+      (details ? '<div class="sub">' + esc(details) + '</div>' : '') +
+      (subtitle ? '<div class="sub">' + esc(subtitle) + '</div>' : '');
+  }
   function bookCard(b) {
-    var st = bookStat(b), color = b.color || '#3f7d5d';
+    var st = bookStat(b);
     var del = b.builtin ? '' : '<button class="btn sm" style="flex:0 0 auto;padding:7px 10px" data-action="delBook" data-id="' + esc(b.id) + '" title="删除词书">删</button>';
     return '<div class="book-card">' +
       '<div class="book-top" data-action="openBook" data-id="' + esc(b.id) + '">' +
-      '<div class="book-cover" style="background:' + esc(color) + '">' + esc(shortName(b)) + '</div>' +
-      '<div class="book-meta"><h3>' + esc(b.name) + '</h3>' +
-      '<div class="sub">' + esc(b.subtitle || '') + '</div>' +
-      '<div class="cnt">词汇量 ' + st.total + ' · <span class="tag">' + esc(b.tag || '词书') + '</span></div></div></div>' +
+      bookHeading(b) +
+      '<div class="cnt">' + st.total + ' 个单词 <span class="tag">' + esc(b.tag || '词书') + '</span></div></div></div>' +
       '<div class="book-prog"><div class="bar"><i style="width:' + st.pct + '%"></i></div>' +
       '<div class="prog-txt"><span>已学 ' + st.seen + ' / 掌握 ' + st.mastered + '</span><span>' + st.pct + '%</span></div></div>' +
       '<div class="book-foot"><button class="btn sm primary" data-action="startNew" data-id="' + esc(b.id) + '">开始学习</button>' +
@@ -760,7 +780,7 @@
   function renderBooks() {
     var books = allBooks();
     document.getElementById('view').innerHTML =
-      head('单词书', '挑一本开始，进度会存在当前浏览器里',
+      head('单词书', '学习进度保存在当前浏览器',
         '<button class="btn primary" data-action="import">' + ico('plus') + '新建词书</button>') +
       overviewHtml() +
       (books.length ? '' : '<div class="card section" style="margin-bottom:18px">书库现在是空的。正式词库让那个对话写进 <b>data/mybooks.js</b>，刷新网页就会自动出现；临时补词点下面「新建 / 导入词书」粘贴也行。想看示例可在「设置 → 数据」里恢复。</div>') +
@@ -772,6 +792,7 @@
     var b = bookById(id);
     if (!b) { go('#/books'); return; }
     currentBookId = id;
+    var info = chapterInfo(b);
     var st = bookStat(b);
     var words = b.words || [];
     var q = ui.q.trim().toLowerCase();
@@ -796,7 +817,7 @@
         '<div class="row wact"><button class="spk" data-action="speak" data-i="' + x.i + '" title="朗读">' + ico('sound') + '</button>' + stt + '</div></div>';
     }).join('');
     document.getElementById('view').innerHTML =
-      head(b.name, b.subtitle + ' · 共 ' + st.total + ' 词 · 已掌握 ' + st.mastered + '（' + st.pct + '%）',
+      head(info.title, (info.details || b.subtitle) + ' · 共 ' + st.total + ' 词 · 已掌握 ' + st.mastered + '（' + st.pct + '%）',
         '<button class="btn" data-action="go" data-hash="#/books">' + ico('back') + '返回书库</button>' +
         '<button class="btn" data-action="startDictBook" data-id="' + esc(b.id) + '">' + ico('dictation') + '听写这本</button>' +
         '<button class="btn primary" data-action="startNew" data-id="' + esc(b.id) + '">开始学习</button>') +
@@ -827,7 +848,7 @@
           '<button class="btn sm" data-action="quitStudy">退出</button>') +
         '<div class="study-bar"><span>' + (session.mode === 'review' ? '到期复习' : '今日新词') + '</span><span>已处理 ' + session.idx + ' / ' + total + '</span></div>' +
         '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
-        '<div class="flash" data-action="flip"><div class="hint">' + esc(b ? b.name : '') + '</div>' +
+        '<div class="flash" data-action="flip"><div class="hint">' + esc(b ? chapterInfo(b).title : '') + '</div>' +
         (p ? '<div class="badge tag">Lv.' + (p.stage || 0) + '</div>' : '') +
         '<div class="word">' + esc(w.w) + '</div>' + back + '</div>' +
         '<div class="acts"><button class="a0" data-action="rate" data-l="0"' + (session.revealed ? '' : ' disabled') + '>不认识 1</button>' +
@@ -857,8 +878,7 @@
       '<button class="btn primary" data-action="startReview">复习到期词（' + dueList().length + '）</button>') +
       '<div class="books-grid">' + books.map(function (b) {
         var st = bookStat(b);
-        return '<div class="book-card"><div class="book-top"><div class="book-cover" style="background:' + esc(b.color || '#3f7d5d') + '">' + esc(shortName(b)) + '</div>' +
-          '<div class="book-meta"><h3>' + esc(b.name) + '</h3><div class="sub">' + esc(b.subtitle || '') + '</div>' +
+        return '<div class="book-card"><div class="book-top">' + bookHeading(b) +
           '<div class="cnt">未学 ' + (st.total - st.seen) + ' / ' + st.total + ' 词</div></div></div>' +
           '<div class="book-foot"><button class="btn sm primary" data-action="startNew" data-id="' + esc(b.id) + '">' +
           (st.total - st.seen > 0 ? '学 ' + Math.min(S.settings.daily, st.total - st.seen) + ' 个新词' : '已学完 · 去复习') + '</button></div></div>';
@@ -1009,11 +1029,11 @@
     }).join('');
     document.getElementById('view').innerHTML =
       head('学习统计', '数据全部来自本机浏览器') +
-      '<div class="stat-grid">' +
+      '<div class="overview">' +
       '<div class="ov"><div class="n">' + g.seen + '</div><div class="l">累计学过</div></div>' +
       '<div class="ov"><div class="n">' + g.mastered + '</div><div class="l">已掌握</div></div>' +
       '<div class="ov"><div class="n">' + g.learning + '</div><div class="l">学习中</div></div>' +
-      '<div class="ov"><div class="n">' + streak() + '</div><div class="l">连续打卡</div></div></div>' +
+      '<div class="ov"><div class="n">' + streak() + '</div><div class="l">连续天数</div></div></div>' +
       '<div class="card section"><h3>近 7 天</h3><div class="desc">每天新学 + 复习的词次</div><div class="chart">' + chart + '</div></div>' +
       '<div class="card section progress-list"><h3>各词书进度</h3><div class="desc">掌握数 / 总词数</div>' + plist + '</div>';
   }
@@ -1103,7 +1123,9 @@
   }
   function render() {
     var r = route();
-    document.documentElement.setAttribute('data-theme', S.settings.theme === 'dark' ? 'dark' : 'light');
+    var theme = S.settings.theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#111a15' : '#f3f7f2';
     renderNav();
     if (r.name === 'book') renderBookDetail(r.arg);
     else if (r.name === 'study') renderStudy();
@@ -1343,11 +1365,6 @@
     else if (e.key.toLowerCase() === 's') speak(session.queue[session.idx].w.w, 'gb');
     else if (e.key === 'Escape') { session = null; go('#/books'); }
   });
-  // 仅 Chromium 系支持 backdrop-filter 内联 SVG 折射；Safari / Firefox 自动降级为毛玻璃
-  if (/Chrome\/|Chromium\/|Edg\//.test(navigator.userAgent || '')) {
-    document.documentElement.setAttribute('data-lg', 'on');
-  }
-  document.getElementById('brandMark').innerHTML = ico('spark');
   document.getElementById('themeBtn').innerHTML = ico('theme');
   var sBtn = document.getElementById('settingsBtn');
   if (sBtn) sBtn.innerHTML = ico('settings');
