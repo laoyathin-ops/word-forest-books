@@ -35,14 +35,15 @@ html,body{margin:0;padding:0}
 html{font-optical-sizing:auto;font-size:100%;background-color:var(--bg);color-scheme:light;scroll-padding-top:88px}
 html[data-theme="dark"]{color-scheme:dark}
 body{
-  min-height:100vh;min-height:100svh;display:flow-root;
+  min-height:100vh;min-height:100lvh;display:flow-root;
   background-color:var(--bg);background-image:var(--ambient);
   background-repeat:no-repeat;background-size:100% min(100vh,900px),100% min(100vh,900px),100% 520px;
   background-position:top,top,bottom;
   color:var(--text);
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
   font-size:1rem; line-height:1.55; letter-spacing:0; -webkit-font-smoothing:antialiased;
-  transition:background-color .35s ease,color .35s ease;
+  /* Update the root and body paint in the same frame when switching themes. */
+  transition:color .22s ease;
 }
 /* 内联 SVG 图标：24x24 网格、统一线宽与圆头圆角，颜色跟随文字 */
 .ico{width:18px;height:18px;display:inline-block;vertical-align:-.22em;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
@@ -262,6 +263,7 @@ html[data-theme="dark"] :is(.letters button.on,.letters button:hover,.accent-btn
 .modal-box .sub{font-size:.76rem;color:var(--text2);margin-bottom:16px;line-height:1.5}
 .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
 .toast{position:fixed;left:50%;bottom:34px;transform:translate(-50%,20px);background:var(--text);color:var(--bg);padding:10px 18px;border-radius:12px;font-size:.82rem;opacity:0;pointer-events:none;transition:opacity .25s var(--ease),transform .35s var(--ease);z-index:80;box-shadow:var(--shadow2)}
+.toast:not(.show){visibility:hidden}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
 /* ---------- 响应式（H5 优先） ---------- */

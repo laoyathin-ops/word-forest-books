@@ -14,7 +14,9 @@
   .wf-scale button{background:none;border:0;color:var(--brand);padding:6px 14px;font-size:13px}
   #tabbar {
     --side:max(clamp(16px,4.6vw,22px),env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));
-    --bottom:max(16px,calc(env(safe-area-inset-bottom,0px) - 9px));
+    /* Keep the fixed bar and its entire drawing surface clear of Safari's
+       toolbar sampling edge, including during the spring overshoot. */
+    --bottom:max(22px,calc(env(safe-area-inset-bottom,0px) - 9px));
     --ink:#161a19;--accent-tab:#00714b;--fill:250,252,251;
     --tint:.49;--blur:14px;--dark-add:0;--shade:15,29,24;--depth:.083;
     --rim:rgba(255,255,255,.96);--trace:rgba(16,30,24,.095);
@@ -102,7 +104,7 @@
   #tabbar .wf-label{font-size:inherit}
   #tabbar[data-active="none"] #tabLens{visibility:hidden}
   @media (orientation:landscape) and (max-height:500px){
-    #tabbar{height:54px;max-width:500px;--bottom:max(13px,env(safe-area-inset-bottom,0px))}
+    #tabbar{height:54px;max-width:500px;--bottom:max(22px,env(safe-area-inset-bottom,0px))}
     #tabbar .wf-symbol{flex-direction:row;gap:5px}
     #tabbar .wf-icon{width:22px;height:22px}
     #app {padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
@@ -120,10 +122,7 @@
 }
 
 
-#tabbar .wf-refraction{display:none;pointer-events:none;position:absolute;z-index:2;left:-20px;top:-16px}
+#tabbar .wf-refraction{display:none;pointer-events:none;position:absolute;z-index:2;left:-20px;top:-7px}
 #tabbar.wf-optics .wf-refraction{display:block;z-index:0}
 #tabbar.wf-optics .wf-edge{display:none}
 #tabbar.wf-refracting .wf-symbol{opacity:0}
-#tabbar .wf-refraction{transition:opacity .14s ease-out}
-#tabbar.wf-scrolling:not(.wf-refracting) .wf-refraction{opacity:0;transition:none}
-#tabbar.wf-refracting .wf-refraction{transition:none}

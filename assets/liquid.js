@@ -5,7 +5,8 @@
   const fragment = `
     precision highp float;
     uniform sampler2D glyphs,scene;
-    uniform vec2 size,centre,radius,scaleXY;
+    uniform vec2 size,centre,radius,scaleXY,sceneSize;
+    uniform float sceneShift;
     uniform float lift,power,segment,slot,chosen,tint,drift,offsetX;
     uniform vec3 normalInk,selectedInk;
     varying vec2 uv;
@@ -13,14 +14,14 @@
     // The curved rim and the lifted lens have different normals and focal lengths.
     // Compose the two refractions before looking up the page.
     vec3 sampleGlass(vec2 v, vec2 offset, float blur){
-      vec2 s=vec2(blur)/size;
+      vec2 s=vec2(blur)/sceneSize;
       vec3 rgb=vec3(texture2D(scene,v-offset).r,texture2D(scene,v).g,texture2D(scene,v+offset).b);
       return .32*rgb+.17*(texture2D(scene,v+s).rgb+texture2D(scene,v-s).rgb+
                         texture2D(scene,v+vec2(s.x,-s.y)).rgb+texture2D(scene,v+vec2(-s.x,s.y)).rgb);
     }
     void main(){
       vec2 p=(uv-.5)*size;
-      vec2 halfBar=size*.5-vec2(20.,16.);
+      vec2 halfBar=size*.5-vec2(20.,7.);
       vec2 q=p-centre;
       vec2 z=vec2(sign(q.x)*max(abs(q.x)-segment,0.),q.y)/radius;
       float r=length(z);
@@ -39,8 +40,8 @@
       float lip=f*f*f;
       // Rays turn back near the surface. Straight lines roll around both end caps.
       vec2 bend=power*n*halfBar.y*(.065*f+.39*lip*lip+.115*lip);
-      vec2 v=.5+((b-bend)*scaleXY+vec2(offsetX,0.))/size;
-      vec3 page=sampleGlass(v,(bend*.024+ray*.075)/size,1.45-.88*f-.28*l);
+      vec2 v=.5+((b-bend)*scaleXY+vec2(offsetX,sceneShift))/sceneSize;
+      vec3 page=sampleGlass(v,(bend*.024+ray*.075)/sceneSize,1.45-.88*f-.28*l);
       float chroma=max(page.r,max(page.g,page.b))-min(page.r,min(page.g,page.b));
       float clarity=smoothstep(.04,.37,chroma);
       float edge=smoothstep(.38,1.,f);
@@ -157,27 +158,10 @@
     canvas.className='wf-refraction';canvas.setAttribute('aria-hidden','true');
     const glyphs=canvas2d(),scene=canvas2d(),a11y=matchMedia('(prefers-reduced-transparency:reduce),(forced-colors:active),(prefers-contrast:more)');
     let gl,program,locations={},textures=[],broken=false,visible=false,dirty=true,key='',pageKey='',ratio=2;
-    let ink,accent,origin=0,scrolling=false,settleTimer=0;
-    // Safari scrolls the page on a separate timeline. Never show a stale
-    // captured strip over the live CSS backdrop while content is moving.
-    function settle(){
-      clearTimeout(settleTimer);
-      if(!scrolling)return;
-      scrolling=false;
-      dirty=true;
-      wake();
-    }
-    function moving(){
-      if(!visible)return;
-      if(!scrolling){
-        scrolling=true;
-        bar.classList.add('wf-scrolling');
-      }
-      clearTimeout(settleTimer);
-      settleTimer=setTimeout(settle,115);
-    }
+    let ink,accent,sceneCenter=0,sceneHeight=0,barCenter=0,measureCenter=true;
+    function viewportChanged(){measureCenter=true;wake()}
     function off(){
-      if(visible){bar.classList.remove('wf-refracting','wf-optics','wf-scrolling');visible=false;scrolling=false;clearTimeout(settleTimer)}
+      if(visible){bar.classList.remove('wf-refracting','wf-optics');visible=false;dirty=true}
       return false;
     }
     function init(){
@@ -195,7 +179,7 @@
       gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
       gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
       gl.vertexAttribPointer(attr,2,gl.FLOAT,false,0,0);gl.enableVertexAttribArray(attr);
-      for(const k of 'glyphs scene size centre radius scaleXY lift power segment slot chosen tint drift offsetX normalInk selectedInk'.split(' '))locations[k]=gl.getUniformLocation(program,k);
+      for(const k of 'glyphs scene size centre radius scaleXY sceneSize sceneShift lift power segment slot chosen tint drift offsetX normalInk selectedInk'.split(' '))locations[k]=gl.getUniformLocation(program,k);
       for(const [i,name] of ['glyphs','scene'].entries()){
         textures[i]=gl.createTexture();gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,textures[i]);
         for(const f of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,f,gl.CLAMP_TO_EDGE);
@@ -221,14 +205,10 @@
     function render(width,height,pitch,dx,sx,sy,bx,by,light,selected,tint,power,drift,span,offset,capX){
       if(broken||!power||a11y.matches)return off();
       const raised=light>=.008&&selected>=0;
-      if(scrolling&&!raised){
-        bar.classList.remove('wf-refracting');
-        return true;
-      }
       if(!raised)light=0;
       try{
         if(!gl)init();
-        const w=width+40,h=height+32;
+        const w=width+40,h=height+14;
         const theme=document.documentElement.dataset.theme;
         const nextKey=width+':'+height+':'+theme+':'+devicePixelRatio;
         if(nextKey!==key){
@@ -240,14 +220,29 @@
           const cs=getComputedStyle(bar);ink=color(cs,'--ink');accent=color(cs,'--accent-tab');
           size(glyphs,w,h,3);paintGlyphs(glyphs,buttons,pitch,w,h);upload(0,glyphs);
         }
-        const stamp=window.scrollY+':'+location.hash+':'+window.innerHeight+':'+window.innerWidth;
-        if(dirty||pageKey!==stamp){
-          const r=bar.getBoundingClientRect();size(scene,w,h,1.5);
-          origin=(r.left+r.right-w)*.5-offset;
-          drawStrip(scene,origin,(r.top+r.bottom-h)*.5,w,h);
-          upload(1,scene);dirty=false;pageKey=stamp;
+        // Cache a band around the bar in document coordinates. Scrolling moves
+        // the sampler through the band, with exactly the same lens at rest.
+        const scroll=window.scrollY;
+        if(measureCenter||dirty){
+          const bounds=bar.getBoundingClientRect();
+          barCenter=(bounds.top+bounds.bottom)*.5;
+          measureCenter=false;
+        }
+        const center=scroll+barCenter;
+        if(dirty||pageKey!==location.hash||Math.abs(center-sceneCenter)>(sceneHeight-h)*.5-8){
+          // Keep each redraw on the same 1.5x texel grid to avoid shimmer.
+          const pad=Math.min(576,Math.max(340,Math.round(window.innerHeight*.65)));
+          sceneHeight=2*Math.ceil(h*.5+pad);
+          sceneCenter=Math.round(center/2)*2;
+          size(scene,w,sceneHeight,1.5);
+          const left=(document.documentElement.clientWidth-w)*.5;
+          drawStrip(scene,left,sceneCenter-scroll-sceneHeight*.5,w,sceneHeight);
+          upload(1,scene);
+          dirty=false;pageKey=location.hash;
         }
         const u=locations,baseRadius=Math.min(height-8,span)/2;
+        gl.uniform2f(u.sceneSize,w,sceneHeight);
+        gl.uniform1f(u.sceneShift,center-sceneCenter);
         gl.uniform2f(u.size,w,h);gl.uniform2f(u.centre,dx,0);
         gl.uniform2f(u.radius,capX*sx,baseRadius*sy);
         gl.uniform2f(u.scaleXY,bx,by);gl.uniform1f(u.segment,Math.max(0,span/2-capX)*sx);
@@ -258,7 +253,6 @@
         gl.drawArrays(gl.TRIANGLES,0,3);
         if(!visible){visible=true;bar.classList.add('wf-optics')}
         bar.classList.toggle('wf-refracting',raised);
-        if(!scrolling)bar.classList.remove('wf-scrolling');
         return true;
       }catch(e){bar.dataset.optics='fallback';broken=true;console.warn('Using CSS lens:',e.message);return off()}
     }
@@ -271,7 +265,9 @@
     a11y.addEventListener('change',invalidate);
     canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();broken=true;off();wake()});
     canvas.addEventListener('webglcontextrestored',()=>{broken=false;gl=null;key='';invalidate()});
-    return {render,off,moving,settle};
+    if(window.visualViewport)window.visualViewport.addEventListener('resize',viewportChanged,{passive:true});
+    if(document.fonts)document.fonts.ready.then(invalidate);
+    return {render,off,viewportChanged};
   };
 })();
 
@@ -456,7 +452,6 @@
     bar.addEventListener('pointerdown',e=>{
       if(!e.isPrimary||e.button!==0||drag||!width)return;
       const b=e.target.closest('button');if(!b)return;demo=false;
-      optics.settle();
       const i=buttons.indexOf(b),r=b.getBoundingClientRect();
       const bias=clamp((e.clientX-r.left)/r.width-.5,-.5,.5);
       drag={id:e.pointerId,x:e.clientX,y:e.clientY,i,moving:false,bias,offset:bias};
@@ -505,25 +500,24 @@
       const to={ArrowLeft:(i+end)%(end+1),ArrowRight:(i+1)%(end+1),Home:0,End:end}[e.key];
       if(typeof to==='number'){e.preventDefault();buttons[to].focus({preventScroll:true})}
     });
-    function scroll(event){
+    function scroll(){
       const y=window.scrollY;
-      if(event&&width&&power&&!drag&&!demo)optics.moving();
       const next=y>76?1:y<28?0:collapsed;
       if(next!==collapsed){collapsed=next;wake()}
+      else if(power)wake();
     }
     window.addEventListener('scroll',scroll,{passive:true});
     window.addEventListener('blur',()=>{if(!demo)cancel()});
-    // A burst of programmatic scrolls can emit scrollend on every frame.
-    // Only restore the sampled glass after an actual pause in movement.
-    // A toolbar height change doesn't change the measured width of the tabs.
+    // Safari's expanding address bar changes the viewport but not the tab pitch.
     let layoutWidth=window.innerWidth;
     window.addEventListener('resize',()=>{
+      optics.viewportChanged();
       if(layoutWidth!==window.innerWidth||!window.ResizeObserver){
         layoutWidth=window.innerWidth;
         measure();
-      }else if(width&&!drag&&!demo)optics.moving();
+      }
     });
-    window.addEventListener('pageshow',measure);
+    window.addEventListener('pageshow',()=>{optics.viewportChanged();measure()});
     if(window.ResizeObserver)new ResizeObserver(measure).observe(bar);
     motion.addEventListener('change',()=>{cancel();wake()});
     measure();scroll();
