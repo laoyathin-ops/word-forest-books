@@ -20,8 +20,7 @@
   ];
   // 顶栏左侧导航（桌面端显示）用完整列表，含设置
   var TOPNAV = NAV.concat([{ h: '#/settings', t: '设置', i: 'settings' }]);
-  var dropletController = null;
-  var tabSuppressClick = false;
+  var mobileNav;
   // 统一内联 SVG 图标：24x24 网格、1.85 线宽、圆头圆角，跟随文字色；不依赖字体或外部图标库
   var ICONS = {
     books: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 7h7"/>',
@@ -84,7 +83,7 @@
   function defaults() {
     return {
       v: 1, customBooks: [], progress: {}, hideBuiltin: false,
-      settings: { daily: 20, autoSpeak: false, theme: 'light', voiceGB: '', voiceUS: '', voice: '', rate: 0.88 },
+      settings: { glassPower: 75, glassTint: 45, daily: 20, autoSpeak: false, theme: 'light', voiceGB: '', voiceUS: '', voice: '', rate: 0.88 },
       stats: { days: {} }, dictWrong: {}, lastBook: null
     };
   }
@@ -697,21 +696,40 @@
     document.getElementById('nav').innerHTML = TOPNAV.map(function (n) {
       return '<button data-action="go" data-hash="' + n.h + '" class="' + (n.h === '#/' + cur ? 'on' : '') + '">' + n.t + '</button>';
     }).join('');
-    var tb = document.getElementById('tabbar');
-    // 圆形玻璃透镜 + 蓝色液体圆底常驻，不随切页重建，避免残影
-    if (!tb.querySelector('button')) {
-      tb.innerHTML = '<div class="tab-lens" id="tabLens" aria-hidden="true"></div>' +
-        NAV.map(function (n) {
-          return '<button data-action="go" data-hash="' + n.h + '" class="' + (n.h === '#/' + cur ? 'on' : '') + '">' + ico(n.i) + '<span>' + n.t + '</span></button>';
-        }).join('');
-    } else {
-      var bs = tb.querySelectorAll('button');
-      for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', NAV[i].h === '#/' + cur);
-    }
-    if (dropletController) {
-      for (var k = 0; k < NAV.length; k++) if (NAV[k].h === '#/' + cur) { dropletController.sync(k); break; }
-    }
+    mobileNav.setTint(S.settings.glassTint);
+    mobileNav.setPower(S.settings.glassPower);
+    mobileNav.sync(NAV.findIndex(function(n){return n.h === '#/' + cur;}));
   }
+  function glassSettings(){
+    var tint=Number(S.settings.glassTint);
+    tint=Number.isFinite(tint)?Math.min(100,Math.max(0,tint)):45;
+    var power=Number(S.settings.glassPower);
+    power=Number.isFinite(power)?Math.min(100,Math.max(0,power)):75;
+    return '<div class="wf-options"><label for="wfTint">底栏玻璃浓度<output id="wfAmount" for="wfTint">'+tint+'%</output></label>'+
+      '<input id="wfTint" type="range" min="0" max="100" value="'+tint+'">'+
+      '<div class="wf-scale"><span>通透</span><button type="button" id="wfDefault">恢复默认</button><span>浓郁</span></div></div>'+ 
+     '<div class="wf-options"><label for="wfPower">底栏与透镜折射<output id="wfPowerValue" for="wfPower">'+power+'%</output></label>'+
+     '<input id="wfPower" type="range" min="0" max="100" value="'+power+'">'+
+     '<div class="wf-scale"><span>关闭</span><button type="button" id="wfResetPower">恢复默认</button><span>强</span></div></div>';
+  }
+  function changePower(v){
+    S.settings.glassPower=Number(v);mobileNav.setPower(v);
+    var slider=document.getElementById('wfPower');
+    if(slider){slider.value=v;document.getElementById('wfPowerValue').textContent=v+'%'}
+  }
+  document.addEventListener('input',function(e){if(e.target.id==='wfPower')changePower(e.target.value)});
+  document.addEventListener('change',function(e){if(e.target.id==='wfPower'){changePower(e.target.value);save()}});
+  document.addEventListener('click',function(e){if(e.target.id==='wfResetPower'){changePower(75);save()}});
+  function changeGlass(tint){
+    S.settings.glassTint=Number(tint);
+    mobileNav.setTint(S.settings.glassTint);
+    document.getElementById('wfAmount').textContent=tint+'%';
+  }
+  document.addEventListener('click',function(e){
+    if(e.target.id==='wfDefault'){
+      document.getElementById('wfTint').value=45; changeGlass(45); save();
+    }
+  });
   function head(title, desc, right) {
     return '<div class="page-head"><div><h1>' + esc(title) + '</h1><p>' + esc(desc) + '</p></div>' +
       '<div class="row wrap">' + (right || '') + '</div></div>';
@@ -1053,6 +1071,7 @@
       '<div class="spread"><span>主题</span><div class="seg">' +
       '<button data-action="theme" data-v="light" class="' + (S.settings.theme === 'light' ? 'on' : '') + '">浅色</button>' +
       '<button data-action="theme" data-v="dark" class="' + (S.settings.theme === 'dark' ? 'on' : '') + '">深色</button></div></div>' +
+      glassSettings() +
       '<div class="modal-actions"><button class="btn primary" data-action="saveSettings">保存学习设置</button></div></div>' +
       '<div class="card section"><h3>朗读语音</h3><div class="desc">Edge 阅读器那批在线自然语音，网页可以直接调用；只在点朗读时才联网，词库与进度仍在本机</div>' +
       '<div class="voice-now">当前英音：<b>' + voiceState('gb') + '</b><br>当前美音：<b>' + voiceState('us') + '</b><br><span class="tiny">' + voiceNote + '</span></div>' +
@@ -1108,7 +1127,6 @@
     }
   });
   document.addEventListener('click', function (e) {
-    if (tabSuppressClick) { tabSuppressClick = false; e.preventDefault(); return; }
     var t = e.target.closest('[data-action]');
     if (!t) {
       if (e.target.id === 'modal') closeModal();
@@ -1118,10 +1136,6 @@
     switch (a) {
       case 'go': {
         var hash = t.getAttribute('data-hash');
-        // 顶栏「设置」按钮（非标签栏入口）不触发透镜滑动
-        if (dropletController && t.closest('#tabbar')) {
-          for (var ti = 0; ti < NAV.length; ti++) if (NAV[ti].h === hash) { dropletController.slideTo(ti); break; }
-        }
         go(hash);
         break;
       }
@@ -1282,6 +1296,7 @@
     }
   });
   document.addEventListener('input', function (e) {
+    if (e.target.id==='wfTint') changeGlass(e.target.value);
     if (e.target.id === 'q') { ui.q = e.target.value; renderBookDetail(currentBookId); var nq = document.getElementById('q'); if (nq) { nq.focus(); nq.setSelectionRange(nq.value.length, nq.value.length); } }
     if (e.target.id === 'impText') refreshImportPreview();
     if (e.target.id === 'impName') ui.importName = e.target.value;
@@ -1292,6 +1307,7 @@
     }
   });
   document.addEventListener('change', function (e) {
+    if (e.target.id==='wfTint') { changeGlass(e.target.value);save();return; }
     if (e.target.id === 'dictBook' || e.target.id === 'dictScope') { refreshDictNotice(); return; }
     if (e.target.id === 'impFile') {
       var f = e.target.files[0]; if (!f) return;
@@ -1307,6 +1323,7 @@
     S.settings.theme = S.settings.theme === 'dark' ? 'light' : 'dark'; save(); render();
   });
   document.addEventListener('keydown', function (e) {
+    if (e.target.closest && e.target.closest('#tabbar')) return;
     if (e.target.id === 'dictInput') {
       if (e.key === 'Enter') { e.preventDefault(); dictSubmit(); return; }
       if (e.altKey && (e.key || '').toLowerCase() === 's') { e.preventDefault(); dictSpeak(); return; }
@@ -1334,23 +1351,6 @@
   document.getElementById('themeBtn').innerHTML = ico('theme');
   var sBtn = document.getElementById('settingsBtn');
   if (sBtn) sBtn.innerHTML = ico('settings');
-  // 移动端悬浮标签栏：滚动时轻微收窄，把空间让给内容
-  window.addEventListener('scroll', function () {
-    var tb = document.getElementById('tabbar');
-    if (!tb) return;
-    var was = tb.classList.contains('compact');
-    var now = (window.scrollY || 0) > 60;
-    tb.classList.toggle('compact', now);
-    // 紧凑态改变了栏的内边距/缩放，胶囊必须按新几何重排，否则会和图标错位
-    if (was !== now && dropletController) {
-      // 等布局落定（class 切换后的样式生效）再重排
-      requestAnimationFrame(function () {
-        var on = -1, bs = tb.querySelectorAll('button');
-        for (var i = 0; i < bs.length; i++) if (bs[i].classList.contains('on')) { on = i; break; }
-        if (on >= 0) dropletController.sync(on);
-      });
-    }
-  }, { passive: true });
   // 移动端按压反馈：iOS Safari 对普通按钮的 :active 默认不触发，
   // 且系统 tap 高亮已关闭，这里用 pointer 事件显式打 .is-pressed
   var pressEl = null, pressX = 0, pressY = 0;
@@ -1360,6 +1360,7 @@
   document.addEventListener('pointerdown', function (e) {
     if (e.pointerType === 'mouse') return;
     var t = e.target && e.target.closest ? e.target.closest('button, .brand, .book-card, .flash, .card-add') : null;
+    if(t && t.closest('#tabbar'))return;
     if (!t || t.disabled) return;
     clearPress();
     pressEl = t; pressX = e.clientX; pressY = e.clientY;
@@ -1372,289 +1373,7 @@
   document.addEventListener('pointerup', clearPress, { passive: true });
   document.addEventListener('pointercancel', clearPress, { passive: true });
   window.addEventListener('scroll', clearPress, { passive: true });
-  // 先建好底部标签栏与液态玻璃节点，再绑定交互
-  renderNav();
-  // iOS 26 液态玻璃胶囊栏：静止是栏内阴影块，触摸/滑动才点亮成溢出玻璃透镜
-  (function () {
-    var tb = document.getElementById('tabbar');
-    var lens = document.getElementById('tabLens');
-    var drag = null, anims = [], suppressTimer = null, liquidTimer = null;
-    var baseScale = 14, liveLens = 26;
-    var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var animating = false, curIdx = 0;
-    var rafId = 0, refVals = { edge: baseScale, lens: 0 };
-    var lgOn = document.documentElement.getAttribute('data-lg') === 'on';
-    function applyRefract() {
-      var a = document.querySelector('#lg-refract feDisplacementMap');
-      var b = document.querySelector('#lg-lens feDisplacementMap');
-      if (a) a.setAttribute('scale', refVals.edge.toFixed(1));
-      if (b) b.setAttribute('scale', refVals.lens.toFixed(1));
-    }
-    // 折射强度用 rAF 平滑插值，避免停住时数值阶梯跳变造成「抽搐」
-    function refractTo(edge, lens, dur) {
-      if (!lgOn) return;
-      if (rafId) cancelAnimationFrame(rafId);
-      var fromE = refVals.edge, fromL = refVals.lens, t0 = performance.now();
-      function step(now) {
-        var p = Math.min(1, (now - t0) / (dur || 300));
-        var e = 1 - Math.pow(1 - p, 3);
-        refVals.edge = fromE + (edge - fromE) * e;
-        refVals.lens = fromL + (lens - fromL) * e;
-        applyRefract();
-        if (p < 1) rafId = requestAnimationFrame(step); else rafId = 0;
-      }
-      rafId = requestAnimationFrame(step);
-    }
-    function refractNow(edge, lens) {
-      if (!lgOn) return;
-      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
-      refVals.edge = edge; refVals.lens = lens;
-      applyRefract();
-    }
-    function bs() { return tb.querySelectorAll('button'); }
-    function metrics() {
-      // 液态态下整条栏被 scale(1.07) 放大：getBoundingClientRect 拿到的是放大后的值。
-      // 所有几何统一换算成「静止(scale=1)基准」，否则尺寸和位置会随放大漂移、对不上。
-      var r = tb.getBoundingClientRect();
-      var cs = getComputedStyle(tb);
-      // 用未受 transform 影响的布局尺寸（offsetWidth/offsetHeight）与真实缩放系数换算，
-      // 过渡中途（sx 是中间值）也能得到同一个「静止基准」，不会时而大时而小
-      var sx = 1, mtx = cs.transform;
-      if (mtx && mtx !== 'none') {
-        var mm = mtx.match(/matrix\(([^)]+)\)/);
-        if (mm) sx = parseFloat(mm[1].split(',')[0]) || 1;
-      }
-      var W = tb.offsetWidth, H = tb.offsetHeight;
-      var bl = parseFloat(cs.borderLeftWidth) || 1, bt = parseFloat(cs.borderTopWidth) || 1;
-      var buttons = bs(), centers = [];
-      for (var i = 0; i < buttons.length; i++) {
-        var ico = buttons[i].querySelector('.ico');
-        var ir = (ico || buttons[i]).getBoundingClientRect();
-        centers.push({ x: (ir.left - r.left) / sx - bl + ir.width / sx / 2, y: (ir.top - r.top) / sx - bt + ir.height / sx / 2 });
-      }
-      var slot = centers.length > 1 ? Math.abs(centers[1].x - centers[0].x) : W / (centers.length || 1);
-      // 液态玻璃：把「选中块」这个形状整体放大（按同一比例缩放宽高与圆角），
-      // 所以静止是小胶囊、触摸时变成同样形状的大胶囊。
-      // 放大后与栏的间隙反而要「更小」——所以倍数放大到 1.34，胶囊几乎撑满栏
-      var liveK = 1.34;
-      // 选中块 = 外层胶囊「整体缩小一圈」：同一套圆角逻辑（圆角 = 高度的一半，等比缩小后自然一致）
-      var pad = parseFloat(cs.paddingLeft) || 7;
-      // 间距比内边距再收紧一点（同心圆的环宽）
-      var gap = Math.max(3, pad - 2);
-      var midY = (H - bt * 2) / 2;
-      var midX = (W - bl * 2) / 2;
-      // 同心圆（选中块与外框弧线平行、间距处处相等）：
-      // 选中块圆角 = 外框圆角 - 间距；且块的左上/左下圆心必须与外框圆心重合 →
-      // 外框圆心相对其盒 = (outerR, outerR)；块的中心由图标决定（第1格图标中心距内边 = pad + slot/2），
-      // 于是块宽 w 需满足 left(=中心 - w/2) = gap → w = 2*(中心 - gap)。
-      var outerR = parseFloat(cs.borderTopLeftRadius) || 30;
-      var restR = Math.max(0, outerR - gap);
-      var firstCenter = centers.length ? centers[0].x + bl : pad + slot / 2;
-      // 每格都按「该格图标中心到栏边的对称距离」定宽：第 1/末格贴边，中间格用 slot。
-      // 用统一宽会导致最右一格（中心距右内边更近）错位，所以按「到最近栏边的距离」逐格计算。
-      // 每格对称：格中心距栏内边 near = pad + slot/2；块半宽 = near - gap → 宽 = 2*pad + slot - 2*gap。
-      // 五格完全一致（同一 slot），所以不需要逐格算。
-      var restW = Math.max(30, slot + 2 * (pad - gap));
-      // 高度相对「栏盒」（含 border）算，四边相对外框的间距才是同一个 gap，与外框圆角同心
-      var restH = Math.max(26, H - gap * 2);
-      // live 用「rest 基础尺寸 + 缩放系数 k」表达：胶囊的宽高/圆角始终是 rest 那套，
-      // 放大靠 transform: scale(k) 围绕自身中心 → 不会出现「左缘固定、右边长」的偏轴放大。
-      return {
-        centers: centers, n: centers.length, restW: restW,
-        // 选中块始终以整条栏的中线为准上下居中（不是图标中心，图标偏上会把块顶出栏外）；
-        // 静止：几乎撑满整格的圆角阴影块，上下与左右间隙一致；
-        // 液态：同一形状放大 k 倍（scale）
-        midY: midY, midX: midX, liveK: liveK,
-        live: { w: restW, h: restH, r: restR, k: liveK },
-        rest: { w: restW, h: restH, r: restR, k: 1 }
-      };
-    }
-    function isLive() { return tb.classList.contains('liquid'); }
-    function tf(cx, cy, s, sx, sy) {
-      var k = s.k || 1;
-      return 'translate3d(' + (cx - s.w / 2).toFixed(1) + 'px,' + (cy - s.h / 2).toFixed(1) + 'px,0) scale(' + ((sx || 1) * k).toFixed(3) + ',' + ((sy || 1) * k).toFixed(3) + ')';
-    }
-    function putLens(s, cx, cy, sx, sy) {
-      lens.style.width = s.w + 'px';
-      lens.style.height = s.h + 'px';
-      if (s.r) lens.style.borderRadius = s.r + 'px';
-      lens.style.transform = tf(cx, cy, s, sx, sy);
-    }
-    // 按当前状态把透镜放到某个 tab 中心；尺寸差异交给 CSS 过渡
-    function rest(m, c) { putLens(isLive() ? m.live : m.rest, c.x, m.midY, 1, 1); }
-    function setActive(idx) {
-      var buttons = bs();
-      for (var i = 0; i < buttons.length; i++) {
-        buttons[i].classList.toggle('on', i === idx);
-        buttons[i].classList.remove('drop-over');
-      }
-      curIdx = idx;
-    }
-    function cancelAnims() {
-      for (var i = 0; i < anims.length; i++) {
-        try { anims[i].onfinish = anims[i].oncancel = null; anims[i].cancel(); } catch (err) {}
-      }
-      anims = []; animating = false;
-    }
-    // 液态玻璃只在手指触摸 / 滑动 / 切换动画期间点亮，之后平滑收敛回静止阴影态
-    function activate() {
-      clearTimeout(liquidTimer);
-      if (!isLive()) {
-        tb.classList.add('liquid');
-        var m = metrics(), c = m.centers[curIdx];
-        if (c) putLens(m.live, c.x, m.midY, 1, 1);
-      }
-      refractTo(baseScale, liveLens, 240);
-    }
-    function deactivate(delay, tries) {
-      clearTimeout(liquidTimer);
-      var n = tries || 0;
-      liquidTimer = setTimeout(function () {
-        if ((drag || animating) && n < 12) { deactivate(120, n + 1); return; }
-        tb.classList.remove('liquid');
-        var m = metrics(), c = m.centers[curIdx];
-        if (c) putLens(m.rest, c.x, m.midY, 1, 1);
-        refractTo(baseScale, 0, 380);
-      }, delay == null ? 420 : delay);
-    }
-    // 弹性「duang」：透镜滑行 → 过冲拉长 → 压扁回弹；选中态靠图标/文字变色，不叠圆底
-    function springTo(m, fromX, fromY, toIdx) {
-      cancelAnims();
-      clearTimeout(liquidTimer);
-      var c = m.centers[toIdx];
-      if (!c) return;
-      // 触摸/点击切换的弹性动画期间必须是液态玻璃：栏放大 + 圆形透镜 + 折射
-      if (!isLive()) tb.classList.add('liquid');
-      m = metrics();
-      c = m.centers[toIdx] || c;
-      var s = m.live, ly = m.midY;
-      var over = c.x + Math.max(-12, Math.min(12, (c.x - fromX) * 0.16));
-      setActive(toIdx);
-      // 先把内联样式落到最终位置：动画无 fill，结束回落时不会有一帧跳变
-      putLens(s, c.x, ly, 1, 1);
-      refractTo(baseScale, liveLens, 220);
-      if (!lens.animate || reduceMotion) { deactivate(260); return; }
-      animating = true;
-      var frames = [
-        { transform: tf(fromX, fromY, s, 1, 1) },
-        { transform: tf(over, ly, s, 1.09, .93), offset: .55 },
-        { transform: tf(c.x, ly, s, .97, 1.03), offset: .8 },
-        { transform: tf(c.x, ly, s, 1, 1) }
-      ];
-      var a = lens.animate(frames, { duration: 480, easing: 'cubic-bezier(.22,.75,.3,1)' });
-      anims = [a];
-      // onfinish 兜底：即使 WAAPI 回调未派发，也一定收尾收敛
-      var done = false;
-      function finishSpring() {
-        if (done || anims.indexOf(a) === -1) return;
-        done = true;
-        // 先把内联样式落到液态态的终点位置，再取消动画
-        var mm = metrics(), cc = mm.centers[curIdx];
-        if (cc) putLens(mm.live, cc.x, mm.midY, 1, 1);
-        try { if (a.playState !== 'finished') a.cancel(); } catch (err) {}
-        animating = false; anims = [];
-        deactivate(180);
-      }
-      a.onfinish = finishSpring;
-      setTimeout(finishSpring, 640);
-    }
-    function sync(idx) {
-      if (drag || animating || !lens) return;
-      if (getComputedStyle(tb).display === 'none') return;
-      var m = metrics(), c = m.centers[idx];
-      setActive(idx);
-      if (c) rest(m, c);
-    }
-    dropletController = {
-      sync: sync,
-      slideTo: function (idx) {
-        if (drag || !lens || idx === curIdx || getComputedStyle(tb).display === 'none') return;
-        // 点击切换前先取消待执行的 deactivate（否则它会在动画中把液态态摘掉，
-        // 把透镜尺寸改回静止块，和仍在跑的动画叠加成错位双形状）
-        clearTimeout(liquidTimer);
-        // 切页会把页面滚回顶部、compact 随之消失；先摘掉它，避免「按 0.96 算尺寸、下一帧变 1.07」
-        // 这种基准不一致导致的先大后正（错位一帧）
-        tb.classList.remove('compact');
-        // 先把液态态点亮（栏放大到 1.07），再在同一坐标系量起点/终点
-        activate();
-        var m = metrics(), from = m.centers[curIdx];
-        if (!from) return;
-        springTo(m, from.x, m.midY, idx);
-      }
-    };
-    tb.addEventListener('pointerdown', function (e) {
-      if (e.pointerType === 'mouse' || getComputedStyle(tb).display === 'none') return;
-      var btn = e.target.closest && e.target.closest('button');
-      if (!btn) return;
-      var buttons = bs(), idx = -1;
-      for (var i = 0; i < buttons.length; i++) if (buttons[i] === btn) { idx = i; break; }
-      if (idx < 0) return;
-      // 先点亮液态态（栏放大到 1.07），再在同一坐标系里量图标中心；
-      // 否则 drag 坐标是 scale=1 的，而拖动/松手时栏已经是放大态，透镜会错位成两个圆
-      activate();
-      var m = metrics(), c = m.centers[curIdx] || m.centers[idx];
-      drag = {
-        id: e.pointerId, startX: e.clientX, startY: e.clientY,
-        lastX: e.clientX, lastT: performance.now(), vel: 0,
-        startIdx: idx, m: m,
-        startLens: { x: c.x, y: m.midY },
-        lensX: c.x, active: false,
-        lsx: 1, lsy: 1
-      };
-    }, { passive: true });
-    tb.addEventListener('pointermove', function (e) {
-      if (!drag || e.pointerId !== drag.id) return;
-      var dx = e.clientX - drag.startX, dy = e.clientY - drag.startY;
-      if (!drag.active) {
-        if (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(dy)) return;
-        drag.active = true;
-        cancelAnims();
-        clearPress();
-        tb.classList.add('dragging');
-        try { tb.setPointerCapture(e.pointerId); } catch (err) {}
-      }
-      var now = performance.now(), dt = Math.max(1, now - drag.lastT);
-      var v = (e.clientX - drag.lastX) / dt;
-      drag.vel = drag.vel * 0.55 + v * 0.45;
-      drag.lastX = e.clientX; drag.lastT = now;
-      var min = drag.m.centers[0].x, max = drag.m.centers[drag.m.n - 1].x;
-      var speed = Math.min(Math.abs(drag.vel), 1.4);
-      drag.lensX = Math.max(min, Math.min(max, drag.startLens.x + dx));
-      drag.lsx = reduceMotion ? 1 : 1 + speed * 0.24;
-      drag.lsy = reduceMotion ? 1 : 1 - speed * 0.07;
-      putLens(drag.m.live, drag.lensX, drag.startLens.y, drag.lsx, drag.lsy);
-      var idx = 0, best = 1e9;
-      for (var i = 0; i < drag.m.n; i++) {
-        var dist = Math.abs(drag.m.centers[i].x - drag.lensX);
-        if (dist < best) { best = dist; idx = i; }
-      }
-      var buttons = bs();
-      for (var j = 0; j < buttons.length; j++) {
-        buttons[j].classList.toggle('on', j === idx);
-        buttons[j].classList.toggle('drop-over', j === idx);
-      }
-      curIdx = idx;
-      refractNow(baseScale + (reduceMotion ? 0 : speed * 10), liveLens + (reduceMotion ? 0 : speed * 6));
-    }, { passive: true });
-    function finish(e, cancelled) {
-      if (!drag || e.pointerId !== drag.id) return;
-      var d = drag;
-      drag = null;
-      try { tb.releasePointerCapture(e.pointerId); } catch (err) {}
-      if (!d.active) { deactivate(260); return; }
-      tb.classList.remove('dragging');
-      var target = cancelled ? d.startIdx : curIdx;
-      tabSuppressClick = true;
-      clearTimeout(suppressTimer);
-      suppressTimer = setTimeout(function () { tabSuppressClick = false; }, 400);
-      // 从松开那一刻透镜所在的位置起弹（不是按放大态旧坐标落到目标格），动画期间保持液态玻璃
-      var fm = metrics();
-      springTo(fm, d.lensX, fm.midY, target);
-      go(NAV[target].h);
-    }
-    tb.addEventListener('pointerup', function (e) { finish(e, false); }, { passive: true });
-    tb.addEventListener('pointercancel', function (e) { finish(e, true); }, { passive: true });
-  })();
+  mobileNav = window.mountForestBar(document.getElementById('tabbar'),NAV,go);
   window.addEventListener('hashchange', render);
   if ('speechSynthesis' in window && window.speechSynthesis.addEventListener) {
     window.speechSynthesis.addEventListener('voiceschanged', function () {
