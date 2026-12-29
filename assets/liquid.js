@@ -39,19 +39,32 @@
       float f=clamp(d/halfBar.y,0.,1.);
       float lip=f*f*f;
       // Rays turn back near the surface. Straight lines roll around both end caps.
-      vec2 bend=power*n*halfBar.y*(.065*f+.39*lip*lip+.115*lip);
+      // Below the normal tint, keep the centre crisp. Concentrate the
+      // reversal of the image near the rim instead of smearing whole lines.
+      float clearAmount=1.-smoothstep(0.,.45,tint);
+      float curveDepth=mix(.065*f+.39*lip*lip+.115*lip,
+                           .045*f+.045*lip+.37*lip*lip*f,clearAmount);
+      vec2 bend=power*n*halfBar.y*curveDepth;
       vec2 v=.5+((b-bend)*scaleXY+vec2(offsetX,sceneShift))/sceneSize;
-      vec3 page=sampleGlass(v,(bend*.024+ray*.075)/sceneSize,1.45-.88*f-.28*l);
+      float spread=mix(1.45-.88*f-.28*l,.26+.10*f,clearAmount);
+      vec3 page=sampleGlass(v,(bend*.024+ray*.075)/sceneSize,spread);
       float chroma=max(page.r,max(page.g,page.b))-min(page.r,min(page.g,page.b));
       float clarity=smoothstep(.04,.37,chroma);
       float edge=smoothstep(.38,1.,f);
-      float film=plate*(.177+.165*edge+.155*clarity);
-      film=mix(film,.175+.31*shoulder+.09*clarity,l);
+      float baseFilm=mix(.177+.165*edge+.155*clarity,
+                         .235+.064*edge+.107*clarity,clearAmount);
+      float film=plate*baseFilm;
+      film=mix(film,.175+.31*shoulder+.09*clarity+.054*clearAmount,l);
       film*=min(1.,power*1.7)*(1.19-.99*tint);
       film=mix(film,.15*film,(1.-mask)*lift*step(r,1.));
       float light=pow(abs(dot(n,vec2(.62,.785))),4.);
       float line=max(0.,1.-abs(inside-1.6)*.86);
       page=mix(page,vec3(1.),line*light*.48);
+      // Keep the fine tab labels distinct from text passing underneath.
+      float tabX=abs(mod(p.x+.5*slot,slot)-.5*slot);
+      float label=(1.-smoothstep(9.,21.,tabX))*(1.-smoothstep(4.,12.,abs(p.y-13.)));
+      vec3 surface=mix(vec3(.98,.99,.98),vec3(.10,.12,.11),step(.5,normalInk.g));
+      page=mix(page,surface,.38*label*clearAmount);
       vec4 outColor=vec4(page,1.)*film;
       // A thin meniscus follows the glass surface, even over an empty background.
       float glint=pow(abs(dot(dir,vec2(.55,.835))),3.);
@@ -104,6 +117,40 @@
     ctx.fillStyle=getComputedStyle(document.body).backgroundColor;ctx.fillRect(0,0,w,h);
     const range=document.createRange();
     const overlaps=r=>r.bottom>=top&&r.top<=top+h&&r.left<left+w&&r.right>left;
+    // A wrapped text node has a separate painted run on each line. Sampling
+    // the union rectangle would squeeze the paragraph into a single ghost line.
+    function paintText(node,style){
+      range.selectNodeContents(node);
+      const boxes=range.getClientRects();
+      if(!boxes.length)return;
+      const text=node.nodeValue;
+      let start=0;
+      ctx.font=font(style);ctx.fillStyle=style.color;
+      ctx.textBaseline='middle';ctx.textAlign='left';
+      for(let line=0;line<boxes.length&&start<text.length;line++){
+        const rect=boxes[line];
+        if(rect.top>top+h)break;
+        let end=text.length;
+        if(line+1<boxes.length){
+          // Find the break chosen by the browser, only when building the cache.
+          let lo=start+1,hi=text.length;
+          range.setStart(node,start);
+          while(lo<hi){
+            const mid=Math.ceil((lo+hi)/2);
+            range.setEnd(node,mid);
+            if(range.getClientRects().length>1)hi=mid-1;
+            else lo=mid;
+          }
+          end=lo;
+          if(end<text.length&&/[\uDC00-\uDFFF]/.test(text[end]))end++;
+        }
+        if(overlaps(rect)&&rect.width>0&&rect.height>0){
+          const run=text.slice(start,end).replace(/\s+/g,' ').trim();
+          if(run)ctx.fillText(run,rect.left-left,(rect.top+rect.bottom)*.5-top,rect.width);
+        }
+        start=end;
+      }
+    }
     function draw(el){
       const rect=el.getBoundingClientRect();
       if(!overlaps(rect)||!rect.width||!rect.height)return;
@@ -119,11 +166,7 @@
       for(const child of el.childNodes){
         if(child.nodeType===1){draw(child);continue}
         if(child.nodeType!==3||!child.nodeValue.trim())continue;
-        range.selectNodeContents(child);
-        const t=range.getBoundingClientRect();
-        if(!overlaps(t)||!t.width||!t.height)continue;
-        ctx.font=font(s);ctx.fillStyle=s.color;ctx.textBaseline='middle';ctx.textAlign='left';
-        ctx.fillText(child.nodeValue.trim().replace(/\s+/g,' '),t.left-left,(t.top+t.bottom)*.5-top,t.width);
+        paintText(child,s);
       }
     }
     draw(document.getElementById('view'));
@@ -314,8 +357,13 @@
     function setTint(raw){
       glass=clamp(Number.isFinite(+raw)?+raw:45,0,100);
       const k=glass/100;
-      bar.style.setProperty('--blur',(7.5+13*k).toFixed(1)+'px');
-      bar.style.setProperty('--tint',(.18+.62*k).toFixed(3));wake();
+      // CSS carries the broad background colours. The sampled layer adds
+      // sharp detail without a second unbent copy of the same letters.
+      const clear=Math.max(0,1-k/.45);
+      bar.style.setProperty('--blur',(7.5+13*k-4.3*clear).toFixed(1)+'px');
+      bar.style.setProperty('--tint',(.18+.62*k-.06*clear).toFixed(3));
+      bar.style.setProperty('--plain-blur',(7.5+13*k-6.9*clear).toFixed(1)+'px');
+      bar.style.setProperty('--plain-tint',(.18+.62*k+.32*clear*clear).toFixed(3));wake();
     }
     function mark(i){
       if(marked===i)return;

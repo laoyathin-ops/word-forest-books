@@ -57,6 +57,10 @@
     box-shadow:0 5px 20px var(--drop),0 0 0 .55px rgba(35,55,46,.12),
       inset 0 .7px 1px var(--rim),inset 0 -1px 1.5px var(--trace),inset 0 0 4px var(--low);
   }
+  #tabbar:not(.wf-optics) .wf-plate{
+    --blur:var(--plain-blur,14px);
+    --tint:var(--plain-tint,.49);
+  }
   #tabbar .wf-plate::before,#tabLens::after{
     content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
     padding:1px;-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
@@ -101,7 +105,7 @@
   #tabbar .wf-symbol{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;transform-origin:50% 50%}
   #tabbar .wf-icon{display:block;flex:none;width:clamp(23px,6vw,26px);height:clamp(22px,5.8vw,25px);fill:currentColor}
   #tabbar button span{white-space:nowrap}
-  #tabbar .wf-label{font-size:inherit}
+  #tabbar .wf-label{font-size:inherit;text-shadow:0 0 1.5px rgba(var(--fill),.82)}
   #tabbar[data-active="none"] #tabLens{visibility:hidden}
   @media (orientation:landscape) and (max-height:500px){
     #tabbar{height:54px;max-width:500px;--bottom:max(22px,env(safe-area-inset-bottom,0px))}
