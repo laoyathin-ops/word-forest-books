@@ -189,4 +189,52 @@ window.WF_MY_BOOKS_TEXT = `
 说明：手写批注 supervise、attribute to、handle、ethic n.、对齐颗粒度、persistent continuous 未收录。
 说明：左栏 11 条、右栏 11 条，同一页两栏按书上顺序接排；词组音标前 ※ 为补标。
 说明：chain reaction = ripple effect 按书上印刷原文照抄，未拆成两条。
+
+词库名称：第五单元 人力资源管理 5.1.1（第 64–65 页）
+| 序号 | 单词·词组 | 音标 | 词性 | 释义 |
+| --- | --- | --- | --- | --- |
+| 1 | graduate | /ˈɡrædʒueɪt/ | n. | 大学毕业生 |
+| 2 | recruitment | /rɪˈkruːtmənt/ | n. | 招聘 |
+| 3 | advent | /ˈædvənt/ | n. | 到来 |
+| 4 | online | /ˈɒnlaɪn/ | adj. | 在线的 |
+| 5 | trend | /trend/ | n. | 趋势，倾向 |
+| 6 | year-round | ※ /ˌjɪə ˈraʊnd/ | 词组 | 整年的 |
+| 7 | conspire | /kənˈspaɪə(r)/ | vi. | 共同导致 |
+| 8 | intense | /ɪnˈtens/ | adj. | 剧烈的 |
+| 9 | careers service | ※ /kəˈrɪəz ˈsɜːvɪs/ | 词组 | 就业服务中心 |
+| 10 | crazy | /ˈkreɪzi/ | adj. | 疯狂的 |
+| 11 | campaign | /kæmˈpeɪn/ | n. | （政治或商业性）活动 |
+| 12 | specialist | /ˈspeʃəlɪst/ | n. | 专家 |
+| 13 | media | /ˈmiːdiə/ | n. | （medium 的复数形式）媒体，媒介 |
+| 14 | vacancy | /ˈveɪkənsi/ | n. | （职务的）空缺 |
+| 15 | finalist | /ˈfaɪnəlɪst/ | n. | 参加决赛者 |
+| 16 | job-hunting | ※ /ˈdʒɒb ˌhʌntɪŋ/ | 词组 | 找工作 |
+| 17 | printed media | ※ /ˈprɪntɪd ˈmiːdiə/ | 词组 | 纸质媒介 |
+| 18 | dispense | /dɪsˈpens/ | vi. | 省掉（with） |
+| 19 | paper-based information | ※ /ˌpeɪpə beɪst ˌɪnfəˈmeɪʃn/ | 词组 | 纸质信息 |
+| 20 | multimedia | /ˌmʌltiˈmiːdiə/ | adj. | 多媒体的 |
+| 21 | brochure | /ˈbrəʊʃə(r)/ | n. | 小册子 |
+| 22 | directory | /dəˈrektəri/ | n. | 手册 |
+| 23 | take away | ※ /teɪk əˈweɪ/ | 词组 | 带走 |
+| 24 | peruse | /pəˈruːz/ | vt. & vi. | 仔细阅读 |
+| 25 | company literature | ※ /ˈkʌmpəni ˈlɪtrətʃə(r)/ | 词组 | 公司资料 |
+| 26 | convincing | /kənˈvɪnsɪŋ/ | adj. | 有说服力的 |
+| 27 | flavor | /ˈfleɪvə/ | n. | 滋味 |
+| 28 | insight | /ˈɪnsaɪt/ | n. | 见识 |
+| 29 | competent | /ˈkɒmpɪtənt/ | adj. | 能胜任的，有能力的，称职的 |
+| 30 | reference | /ˈrefrəns/ | n. | 介绍信（或人） |
+| 31 | criteria | /kraɪˈtɪəriə/ | n. | （criterion 的复数形式）标准 |
+| 32 | screen | /skriːn/ | vt. | 筛选 |
+| 33 | fit in with | ※ /fɪt ɪn wɪð/ | 词组 | 适应 |
+| 34 | integrity | /ɪnˈteɡrəti/ | n. | 正直 |
+| 35 | perseverance | /ˌpɜːsɪˈvɪərəns/ | n. | 毅力 |
+| 36 | reliability | /rɪˌlaɪəˈbɪləti/ | n. | 可靠性 |
+| 37 | interpersonal | /ˌɪntəˈpɜːsənl/ | adj. | 人际的 |
+| 38 | precondition | /ˌpriːkənˈdɪʃn/ | n. | 前提 |
+| 39 | extrovert | /ˈekstrəvɜːt/ | adj. | 性格外向的人 |
+| 40 | ambitious | /æmˈbɪʃəs/ | adj. | 有抱负的 |
+
+说明：手写批注与圈画未收录（advent 后的「基督降临」、trend 后的 Trend topic、conspire 后的「密谋」、intense 后的 pain/war/cold、campaign 的圈与 activity、media 与 finalist 旁批注、dispense 旁的 get rid of/省略、brochure 旁的 leaflet 小册、fit in with 后的 adapt match、extrovert 上方的 introvert）；正文 5.1.2 未录入。
+说明：第 64 页 35 条、第 65 页 5 条跨页接续，合成一本词书；第二页页码按连续页推定。
+说明：词组音标前标 ※ 为补标；multimedia 的「的」为印刷体换行，已并入同一条。
 `;
