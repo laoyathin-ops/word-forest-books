@@ -20,7 +20,11 @@
   ];
   // 顶栏左侧导航（桌面端显示）用完整列表，含设置
   var TOPNAV = NAV.concat([{ h: '#/settings', t: '设置', i: 'settings' }]);
-  var mobileNav;
+  var mobileNav, desktopNav;
+  function setGlass(method, value) {
+    mobileNav[method](value);
+    desktopNav[method](value);
+  }
   // 统一内联 SVG 图标：24x24 网格、1.85 线宽、圆头圆角，跟随文字色；不依赖字体或外部图标库
   var ICONS = {
     books: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 7h7"/>',
@@ -693,27 +697,26 @@
   }
   function renderNav() {
     var cur = route().name === 'book' ? 'books' : route().name;
-    document.getElementById('nav').innerHTML = TOPNAV.map(function (n) {
-      return '<button data-action="go" data-hash="' + n.h + '" class="' + (n.h === '#/' + cur ? 'on' : '') + '">' + n.t + '</button>';
-    }).join('');
-    mobileNav.setTint(S.settings.glassTint);
-    mobileNav.setPower(S.settings.glassPower);
-    mobileNav.sync(NAV.findIndex(function(n){return n.h === '#/' + cur;}));
+    var selected = TOPNAV.findIndex(function(n){return n.h === '#/' + cur;});
+    setGlass('setTint', S.settings.glassTint);
+    setGlass('setPower', S.settings.glassPower);
+    desktopNav.sync(selected);
+    mobileNav.sync(selected < NAV.length ? selected : -1);
   }
   function glassSettings(){
     var tint=Number(S.settings.glassTint);
     tint=Number.isFinite(tint)?Math.min(100,Math.max(0,tint)):45;
     var power=Number(S.settings.glassPower);
     power=Number.isFinite(power)?Math.min(100,Math.max(0,power)):75;
-    return '<div class="wf-options"><label for="wfTint">底栏玻璃浓度<output id="wfAmount" for="wfTint">'+tint+'%</output></label>'+
+    return '<div class="wf-options"><label for="wfTint">导航栏玻璃浓度<output id="wfAmount" for="wfTint">'+tint+'%</output></label>'+
       '<input id="wfTint" type="range" min="0" max="100" value="'+tint+'">'+
       '<div class="wf-scale"><span>通透</span><button type="button" id="wfDefault">恢复默认</button><span>浓郁</span></div></div>'+ 
-     '<div class="wf-options"><label for="wfPower">底栏与透镜折射<output id="wfPowerValue" for="wfPower">'+power+'%</output></label>'+
+     '<div class="wf-options"><label for="wfPower">导航栏与透镜折射<output id="wfPowerValue" for="wfPower">'+power+'%</output></label>'+
      '<input id="wfPower" type="range" min="0" max="100" value="'+power+'">'+
      '<div class="wf-scale"><span>关闭</span><button type="button" id="wfResetPower">恢复默认</button><span>强</span></div></div>';
   }
   function changePower(v){
-    S.settings.glassPower=Number(v);mobileNav.setPower(v);
+    S.settings.glassPower=Number(v);setGlass('setPower', v);
     var slider=document.getElementById('wfPower');
     if(slider){slider.value=v;document.getElementById('wfPowerValue').textContent=v+'%'}
   }
@@ -722,7 +725,7 @@
   document.addEventListener('click',function(e){if(e.target.id==='wfResetPower'){changePower(75);save()}});
   function changeGlass(tint){
     S.settings.glassTint=Number(tint);
-    mobileNav.setTint(S.settings.glassTint);
+    setGlass('setTint', S.settings.glassTint);
     document.getElementById('wfAmount').textContent=tint+'%';
   }
   document.addEventListener('click',function(e){
@@ -1345,7 +1348,7 @@
     S.settings.theme = S.settings.theme === 'dark' ? 'light' : 'dark'; save(); render();
   });
   document.addEventListener('keydown', function (e) {
-    if (e.target.closest && e.target.closest('#tabbar')) return;
+    if (e.target.closest && e.target.closest('#tabbar, #nav')) return;
     if (e.target.id === 'dictInput') {
       if (e.key === 'Enter') { e.preventDefault(); dictSubmit(); return; }
       if (e.altKey && (e.key || '').toLowerCase() === 's') { e.preventDefault(); dictSpeak(); return; }
@@ -1377,7 +1380,7 @@
   document.addEventListener('pointerdown', function (e) {
     if (e.pointerType === 'mouse') return;
     var t = e.target && e.target.closest ? e.target.closest('button, .brand, .book-card, .flash, .card-add') : null;
-    if(t && t.closest('#tabbar'))return;
+    if(t && t.closest('#tabbar, #nav'))return;
     if (!t || t.disabled) return;
     clearPress();
     pressEl = t; pressX = e.clientX; pressY = e.clientY;
@@ -1391,6 +1394,7 @@
   document.addEventListener('pointercancel', clearPress, { passive: true });
   window.addEventListener('scroll', clearPress, { passive: true });
   mobileNav = window.mountForestBar(document.getElementById('tabbar'),NAV,go);
+  desktopNav = window.mountForestBar(document.getElementById('nav'),TOPNAV,go,document.querySelector('.topbar'));
   window.addEventListener('hashchange', render);
   if ('speechSynthesis' in window && window.speechSynthesis.addEventListener) {
     window.speechSynthesis.addEventListener('voiceschanged', function () {

@@ -1,4 +1,4 @@
-/* Refract the five tab symbols and a local rendering of the page behind them.
+/* Refract navigation labels and a local rendering of the page behind them.
    No screenshots, remote images, input values or external libraries are used. */
 (function(){
   'use strict';
@@ -6,7 +6,7 @@
     precision highp float;
     uniform sampler2D glyphs,scene;
     uniform vec2 size,centre,radius,scaleXY,sceneSize;
-    uniform float sceneShift;
+    uniform float sceneShift,firstSlot,sidePad,labelY;
     uniform float lift,power,segment,slot,chosen,tint,drift,offsetX;
     uniform vec3 normalInk,selectedInk;
     varying vec2 uv;
@@ -21,7 +21,7 @@
     }
     void main(){
       vec2 p=(uv-.5)*size;
-      vec2 halfBar=size*.5-vec2(20.,7.);
+      vec2 halfBar=size*.5-vec2(sidePad,7.);
       vec2 q=p-centre;
       vec2 z=vec2(sign(q.x)*max(abs(q.x)-segment,0.),q.y)/radius;
       float r=length(z);
@@ -61,8 +61,8 @@
       float line=max(0.,1.-abs(inside-1.6)*.86);
       page=mix(page,vec3(1.),line*light*.48);
       // Keep the fine tab labels distinct from text passing underneath.
-      float tabX=abs(mod(p.x+.5*slot,slot)-.5*slot);
-      float label=(1.-smoothstep(9.,21.,tabX))*(1.-smoothstep(4.,12.,abs(p.y-13.)));
+      float tabX=abs(mod(p.x-firstSlot+.5*slot,slot)-.5*slot);
+      float label=(1.-smoothstep(9.,21.,tabX))*(1.-smoothstep(4.,12.,abs(p.y-labelY)));
       vec3 surface=mix(vec3(.98,.99,.98),vec3(.10,.12,.11),step(.5,normalInk.g));
       page=mix(page,surface,.38*label*clearAmount);
       vec4 outColor=vec4(page,1.)*film;
@@ -90,7 +90,7 @@
         a=mix(vec3(center),a,.42);
         a=mix(vec3(texture2D(glyphs,uv).a),a,mask);
         float alpha=max(a.r,max(a.g,a.b));
-        float selected=1.-step(.49,abs(floor(p.x/slot+2.5)-chosen));
+        float selected=1.-step(.49,abs(floor((p.x-firstSlot)/slot+.5)-chosen));
         vec3 ink=mix(normalInk,selectedInk,mix(selected,mask,smoothstep(0.,.8,lift)));
         vec3 paper=vec3(1.-smoothstep(.4,.7,normalInk.g));
         vec3 rgb=ink*a+paper*(vec3(alpha)-a);
@@ -172,12 +172,18 @@
     draw(document.getElementById('view'));
     const footer=document.querySelector('#app .footnote');if(footer)draw(footer);
   }
-  function paintGlyphs(ctx,buttons,unit,w,h){
+  function paintGlyphs(ctx,buttons,unit,w,h,first){
+    ctx.clearRect(0,0,w,h);
     ctx.fillStyle=ctx.strokeStyle='#fff';
     buttons.forEach((b,i)=>{
       const svg=b.querySelector('svg'),span=b.querySelector('.wf-label'),cs=getComputedStyle(span);
       const row=getComputedStyle(b.firstElementChild).flexDirection==='row';
-      const x=w/2+(i-2)*unit,y=h/2;
+      const x=w/2+first+i*unit,y=h/2;
+      if(!svg){
+        ctx.font=font(cs);ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.fillText(span.textContent,x,y+.5);
+        return;
+      }
       const iw=svg.clientWidth,ih=svg.clientHeight,lw=span.offsetWidth,lh=span.offsetHeight;
       const sx=row?x-(lw+5)*.5:x,sy=row?y:y-(lh+2)*.5;
       ctx.save();ctx.translate(sx,sy);const f=Math.min(iw/26,ih/25);ctx.scale(f,f);ctx.translate(-13,-12.5);
@@ -196,7 +202,8 @@
       ctx.fillText(span.innerText,row?x+(iw+5)*.5:x,row?y:y+(ih+2)*.5+.45);
     });
   }
-  window.createForestOptics=function(bar,buttons,wake){
+  window.createForestOptics=function(bar,buttons,wake,desktop){
+    const sidePad=desktop?0:20;
     const canvas=document.createElement('canvas');
     canvas.className='wf-refraction';canvas.setAttribute('aria-hidden','true');
     const glyphs=canvas2d(),scene=canvas2d(),a11y=matchMedia('(prefers-reduced-transparency:reduce),(forced-colors:active),(prefers-contrast:more)');
@@ -222,7 +229,7 @@
       gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
       gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
       gl.vertexAttribPointer(attr,2,gl.FLOAT,false,0,0);gl.enableVertexAttribArray(attr);
-      for(const k of 'glyphs scene size centre radius scaleXY sceneSize sceneShift lift power segment slot chosen tint drift offsetX normalInk selectedInk'.split(' '))locations[k]=gl.getUniformLocation(program,k);
+      for(const k of 'glyphs scene size centre radius scaleXY sceneSize sceneShift firstSlot sidePad labelY lift power segment slot chosen tint drift offsetX normalInk selectedInk'.split(' '))locations[k]=gl.getUniformLocation(program,k);
       for(const [i,name] of ['glyphs','scene'].entries()){
         textures[i]=gl.createTexture();gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,textures[i]);
         for(const f of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,f,gl.CLAMP_TO_EDGE);
@@ -245,28 +252,29 @@
       const n=parseInt(cs.getPropertyValue(name).trim().slice(1),16);
       return [(n>>16)/255,((n>>8)&255)/255,(n&255)/255];
     }
-    function render(width,height,pitch,dx,sx,sy,bx,by,light,selected,tint,power,drift,span,offset,capX){
+    function render(width,height,pitch,dx,sx,sy,bx,by,light,selected,tint,power,drift,span,offset,capX,trackCenter,restH){
       if(broken||!power||a11y.matches)return off();
       const raised=light>=.008&&selected>=0;
       if(!raised)light=0;
       try{
         if(!gl)init();
-        const w=width+40,h=height+14;
+        const w=width+2*sidePad,h=height+14;
+        const first=trackCenter-pitch*(buttons.length-1)/2;
         const theme=document.documentElement.dataset.theme;
-        const nextKey=width+':'+height+':'+theme+':'+devicePixelRatio;
+        const nextKey=[width,height,first,pitch,theme,devicePixelRatio].join(':');
         if(nextKey!==key){
           key=nextKey;dirty=true;
-          ratio=Math.min(3,Math.max(2.5,window.devicePixelRatio||1));
+          ratio=desktop?Math.min(2,Math.max(1.5,devicePixelRatio)):Math.min(3,Math.max(2.5,devicePixelRatio));
           canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
           canvas.style.width=w+'px';canvas.style.height=h+'px';
           gl.viewport(0,0,canvas.width,canvas.height);
           const cs=getComputedStyle(bar);ink=color(cs,'--ink');accent=color(cs,'--accent-tab');
-          size(glyphs,w,h,3);paintGlyphs(glyphs,buttons,pitch,w,h);upload(0,glyphs);
+          size(glyphs,w,h,desktop?2:3);paintGlyphs(glyphs,buttons,pitch,w,h,first);upload(0,glyphs);
         }
         // Cache a band around the bar in document coordinates. Scrolling moves
         // the sampler through the band, with exactly the same lens at rest.
         const scroll=window.scrollY;
-        if(measureCenter||dirty){
+        if(measureCenter||dirty||desktop){
           const bounds=bar.getBoundingClientRect();
           barCenter=(bounds.top+bounds.bottom)*.5;
           measureCenter=false;
@@ -283,7 +291,9 @@
           upload(1,scene);
           dirty=false;pageKey=location.hash;
         }
-        const u=locations,baseRadius=Math.min(height-8,span)/2;
+        const u=locations,baseRadius=Math.min(restH,span)/2;
+        gl.uniform1f(u.firstSlot,first);gl.uniform1f(u.sidePad,sidePad);
+        gl.uniform1f(u.labelY,desktop?0:13);
         gl.uniform2f(u.sceneSize,w,sceneHeight);
         gl.uniform1f(u.sceneShift,center-sceneCenter);
         gl.uniform2f(u.size,w,h);gl.uniform2f(u.centre,dx,0);
@@ -314,7 +324,7 @@
   };
 })();
 
-/* Word Forest mobile navigation. Everything moves in slot coordinates.
+/* Word Forest navigation. Everything moves in slot coordinates.
    The plate follows the pressure with its own slower spring. */
 (function () {
   'use strict';
@@ -333,18 +343,25 @@
   }
   function reset(s,value){s.x=value;s.v=0}
   function close(s,destination){return Math.abs(s.x-destination)<.0006 && Math.abs(s.v)<.014}
-  window.mountForestBar=function(bar,items,navigate){
+  window.mountForestBar=function(bar,items,navigate,surface=bar){
+    // The desktop rail occupies the right side of a wider sticky glass surface.
+    const desktop=surface!==bar;
     bar.setAttribute('aria-label','主导航');
-    bar.innerHTML='<div aria-hidden="true" class="wf-edge"></div><div aria-hidden="true" class="wf-plate"></div><div id="tabLens" aria-hidden="true"></div>'+
-      items.map(n=>'<button type="button" data-hash="'+n.h+'"><span class="wf-symbol"><svg class="wf-icon" aria-hidden="true" viewBox="0 0 26 25">'+symbols[n.i]+'</svg><span class="wf-label">'+n.t+'</span></span></button>').join('');
+    const plateMarkup=desktop?'':'<div aria-hidden="true" class="wf-edge"></div><div aria-hidden="true" class="wf-plate"></div>';
+    bar.innerHTML=plateMarkup+'<div id="'+(desktop?'topLens':'tabLens')+'" aria-hidden="true"></div>'+
+      items.map(n=>{
+        const icon=desktop?'':'<svg class="wf-icon" aria-hidden="true" viewBox="0 0 26 25">'+symbols[n.i]+'</svg>';
+        return '<button type="button" data-hash="'+n.h+'"><span class="wf-symbol">'+icon+'<span class="wf-label">'+n.t+'</span></span></button>';
+      }).join('');
     const buttons=Array.from(bar.querySelectorAll('button')),icons=buttons.map(el=>el.firstElementChild);
-    const lens=bar.querySelector('#tabLens'),plate=bar.querySelector(".wf-plate");
+    const lens=bar.querySelector(desktop?'#topLens':'#tabLens'),plate=desktop?surface:bar.querySelector('.wf-plate');
+    let surfaceWidth=0,trackCenter=0;
     const end=buttons.length-1, motion=matchMedia('(prefers-reduced-motion: reduce)');
     const pos=spring(0),lift=spring(0),bodyLift=spring(0),strain=spring(0),compact=spring(0),glint=spring(0);
     let frame=0,clock=0,width=0,height=0,space=0,pitch=0,span=0,inset=4,wide=false;
     let index=-1,marked=-2,drag=null,target=0,heldUntil=0,collapsed=0,ready=false;
     let glass=45,power=75,demo=false;
-    const optics=window.createForestOptics(bar,buttons,wake);
+    const optics=window.createForestOptics(surface,buttons,wake,desktop);
     function setPower(v){
       power=Number.isFinite(+v)?clamp(+v,0,100):75;
       bar.dataset.power=power;paint();wake();
@@ -360,10 +377,10 @@
       // CSS carries the broad background colours. The sampled layer adds
       // sharp detail without a second unbent copy of the same letters.
       const clear=Math.max(0,1-k/.45);
-      bar.style.setProperty('--blur',(7.5+13*k-4.3*clear).toFixed(1)+'px');
-      bar.style.setProperty('--tint',(.18+.62*k-.06*clear).toFixed(3));
-      bar.style.setProperty('--plain-blur',(7.5+13*k-6.9*clear).toFixed(1)+'px');
-      bar.style.setProperty('--plain-tint',(.18+.62*k+.32*clear*clear).toFixed(3));wake();
+      surface.style.setProperty('--blur',(7.5+13*k-4.3*clear).toFixed(1)+'px');
+      surface.style.setProperty('--tint',(.18+.62*k-.06*clear).toFixed(3));
+      surface.style.setProperty('--plain-blur',(7.5+13*k-6.9*clear).toFixed(1)+'px');
+      surface.style.setProperty('--plain-tint',(.18+.62*k+.32*clear*clear).toFixed(3));wake();
     }
     function mark(i){
       if(marked===i)return;
@@ -382,16 +399,18 @@
       if(!width)return;
       const h=clamp(lift.x,0,1.16),c=clamp(compact.x,0,1), n=clamp(strain.x,-.52,1.12);
       const body=clamp(bodyLift.x,0,1.16),shine=clamp(glint.x,-1,1);
-      const scale=1-.026*c+.037*body+.009*n, sy=1-.026*c+.038*body-.013*n;
+      const scale=desktop?1+.007*body+.002*n:1-.026*c+.037*body+.009*n;
+      const sy=1-.026*c+.038*body-.013*n;
       const light=Math.min(1,h*1.16);
       const x=pos.x,mid=end/2;
       // A little lateral pull, then a soft limit at the screen edges.
-      const offset=(1.5*clamp(x-mid,-1,1)+2.2*shine)*body;
+      const offset=desktop?0:(1.5*clamp(x-mid,-1,1)+2.2*shine)*body;
       // Fit to the recorded Phone bar. Its rim grows from 159 to 212
       // while the bar grows from 182 to 188. Width follows height in portrait.
       const restH=height-2*inset;
-      const raisedH=height*212/188;
-      const raisedW=wide?span*1.20:raisedH*1.45;
+      const raisedH=desktop?Math.min(height*1.06,span*.96):height*212/188;
+      // Compensate for the desktop header's smaller horizontal stretch.
+      const raisedW=wide?span*1.20:raisedH*1.45*(desktop?1.038/1.007:1);
       const sx=1+(raisedW/span-1)*h+.098*n;
       const yScale=1+(raisedH/restH-1)*h-.054*n;
       // Absorb overshoot in the centre position, preserving the glass silhouette.
@@ -407,15 +426,15 @@
       const capX=Math.min(span/2,(restH/2)*(1-light)+light*.48*restH*yScale*sy/(sx*scale));
       lens.style.borderRadius=capX.toFixed(3)+'px / '+(restH*.5)+'px';
       const px=width/2+dx-span/2;
-      const edge=clamp((width/2+dx)/width,0,1);
-      bar.style.transform='translate3d('+offset.toFixed(3)+'px,0,0) scale('+scale.toFixed(5)+','+sy.toFixed(5)+')';
+      const edge=clamp(.5+(trackCenter+dx)/surfaceWidth,0,1);
+      surface.style.transform='translate3d('+offset.toFixed(3)+'px,0,0) scale('+scale.toFixed(5)+','+sy.toFixed(5)+')';
       plate.style.setProperty('--light',light.toFixed(3));
       plate.style.setProperty('--focus',(edge*100).toFixed(1)+'%');
       lens.style.transform='translate3d('+px.toFixed(3)+'px,'+inset+'px,0) scale('+sx.toFixed(4)+','+yScale.toFixed(4)+')';
       lens.style.setProperty('--light',light.toFixed(3));
       lens.style.setProperty('--shine-x',(34+25*shine).toFixed(1)+'%');
       lens.style.setProperty('--angle',(-13+30*shine+edge*13).toFixed(1)+'deg');
-      if(optics.render(width,height,pitch,dx,sx,yScale,scale,sy,light,marked,glass,power,shine,span,offset,capX)){
+      if(optics.render(surfaceWidth,height,pitch,trackCenter+dx,sx,yScale,scale,sy,light,marked,glass,power,shine,span,offset,capX,trackCenter,restH)){
         icons.forEach(icon=>{if(icon.style.transform!=='none')icon.style.transform='none'});
         return;
       }
@@ -484,9 +503,29 @@
       const css=getComputedStyle(bar);
       const w=bar.offsetWidth?parseFloat(css.width):0,hh=bar.offsetHeight?parseFloat(css.height):0;
       if(w!==width||hh!==height){if(drag)cancel()}
+      // A hidden rail may have changed routes while the other layout was active.
+      if(!width&&w&&ready){
+        reset(pos,target);reset(lift,0);reset(bodyLift,0);reset(strain,0);
+        reset(glint,0);reset(compact,collapsed);heldUntil=0;
+      }
       width=w;height=hh;
-      if(!width){optics.off();if(frame)cancelAnimationFrame(frame);frame=clock=0;return}
-      inset=parseFloat(getComputedStyle(bar).paddingLeft);
+      if(desktop)surface.classList.toggle('wf-desktop',!!width);
+      if(!width){
+        optics.off();if(frame)cancelAnimationFrame(frame);frame=clock=0;
+        if(desktop)surface.style.removeProperty('transform');
+        return;
+      }
+      if(desktop){
+        surfaceWidth=surface.clientWidth;
+        trackCenter=bar.offsetLeft+width/2-surfaceWidth/2;
+        pitch=span=width/buttons.length;
+        inset=(height-lens.offsetHeight)/2;
+        space=24;
+        lens.style.width=span+'px';
+        paint();wake();return;
+      }
+      surfaceWidth=width;
+      inset=parseFloat(css.paddingLeft);
       wide=matchMedia('(orientation:landscape) and (max-height:500px)').matches;
       const inner=width-2*inset;
       const standard=inner*1.106/(buttons.length+.106);
@@ -546,11 +585,12 @@
     bar.addEventListener('keydown',e=>{
       const i=buttons.indexOf(e.target);if(i<0)return;
       const to={ArrowLeft:(i+end)%(end+1),ArrowRight:(i+1)%(end+1),Home:0,End:end}[e.key];
+      if(e.key==='Escape'&&drag){e.preventDefault();cancel();return}
       if(typeof to==='number'){e.preventDefault();buttons[to].focus({preventScroll:true})}
     });
     function scroll(){
       const y=window.scrollY;
-      const next=y>76?1:y<28?0:collapsed;
+      const next=desktop?0:y>76?1:y<28?0:collapsed;
       if(next!==collapsed){collapsed=next;wake()}
       else if(power)wake();
     }
@@ -566,7 +606,11 @@
       }
     });
     window.addEventListener('pageshow',()=>{optics.viewportChanged();measure()});
-    if(window.ResizeObserver)new ResizeObserver(measure).observe(bar);
+    if(window.ResizeObserver){
+      const observer=new ResizeObserver(measure);
+      observer.observe(bar);
+      if(desktop)observer.observe(surface);
+    }
     motion.addEventListener('change',()=>{cancel();wake()});
     measure();scroll();
     return {sync,setTint,setPower,preview};

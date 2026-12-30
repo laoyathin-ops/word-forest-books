@@ -1,22 +1,12 @@
 /* Mobile navigation. The plate, lens and labels are siblings, so the lens
    can lift outside the plate without clipping the moving highlights. */
-.wf-options {display:none}
-@media(max-width:720px), (pointer:coarse) and (max-height:500px) and (orientation:landscape) {
-  #app{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
-  #nav {display:none}
-  #settingsBtn {display:grid}
-  .brand {margin-right:auto}
-  .wf-options{display:block;margin-top:18px}
+.wf-options{display:block;margin-top:18px}
   .wf-options label,.wf-scale{display:flex;justify-content:space-between;align-items:center}
   .wf-options output{color:var(--brand);font-weight:600;font-variant-numeric:tabular-nums}
   .wf-options input[type=range]{padding:0;margin:3px 0;display:block;width:100%;height:32px;accent-color:var(--brand);cursor:pointer}
   .wf-scale{font-size:12px;color:var(--text2)}
   .wf-scale button{background:none;border:0;color:var(--brand);padding:6px 14px;font-size:13px}
-  #tabbar {
-    --side:max(clamp(16px,4.6vw,22px),env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));
-    /* Keep the fixed bar and its entire drawing surface clear of Safari's
-       toolbar sampling edge, including during the spring overshoot. */
-    --bottom:max(22px,calc(env(safe-area-inset-bottom,0px) - 9px));
+:is(#tabbar,.wf-desktop){
     --ink:#161a19;--accent-tab:#00714b;--fill:250,252,251;
     --tint:.49;--blur:14px;--dark-add:0;--shade:15,29,24;--depth:.083;
     --rim:rgba(255,255,255,.96);--trace:rgba(16,30,24,.095);
@@ -24,19 +14,49 @@
     --lift-shade:rgba(23,47,34,.16);--drop:rgba(20,40,31,.14);
     --glint:rgba(255,255,255,.62);--low:rgba(255,255,255,.18);
     --wash:rgba(249,253,251,.18);--lens-low:rgba(28,60,47,.14);
+}
+html[data-theme="dark"] :is(#tabbar,.wf-desktop){
+    --ink:#f5f6f5;--accent-tab:#91f4bf;--fill:26,30,29;
+    --dark-add:.09;--shade:255,255,255;--depth:.14;--rim:rgba(255,255,255,.38);
+    --trace:rgba(255,255,255,.09);--hi:rgba(255,255,255,.27);--shine:rgba(255,255,255,.13);
+    --lift-shade:rgba(0,0,0,.33);--drop:rgba(0,0,0,.35);--glint:rgba(255,255,255,.28);
+    --low:rgba(255,255,255,.065);--wash:rgba(42,79,60,.21);--lens-low:rgba(0,0,0,.25);
+  }
+:is(#tabLens,#topLens) {
+    width:calc((100% - 8px) / 5);height:calc(100% - 8px);z-index:0;
+    background:rgba(var(--shade),calc(var(--depth) * (1 - var(--light,0))));will-change:transform;
+  }
+  :is(#tabLens,#topLens)::before{
+    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:var(--light,0);
+    background:
+      radial-gradient(ellipse 68% 52% at var(--shine-x,32%) 2%,var(--glint),transparent 85%),
+      radial-gradient(ellipse 60% 44% at calc(100% - var(--shine-x,32%)) 105%,var(--shine),transparent),
+      linear-gradient(145deg,var(--low),transparent 48%,var(--wash)),var(--wash);
+    box-shadow:inset 0 1px 1px var(--rim),inset 0 -1.5px 2.5px var(--lens-low),
+      inset 1.5px 0 3px var(--shine),inset -1.5px 0 3px var(--low),
+      0 2px 3px var(--trace),0 5px 12px var(--lift-shade);
+  }
+  :is(#tabLens,#topLens)::after{
+    opacity:var(--light,0);padding:.95px;
+    background:conic-gradient(from var(--angle,0deg),var(--hi),var(--trace) 13%,var(--low) 20%,var(--rim) 32%,var(--hi) 36%,var(--trace) 53%,var(--low) 61%,var(--rim) 79%,var(--hi));
+  }
+
+@media(max-width:720px), (pointer:coarse) and (max-height:500px) and (orientation:landscape) {
+  #app{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+  #nav {display:none}
+  #settingsBtn {display:grid}
+  .brand {margin-right:auto}
+  #tabbar {
+    --side:max(clamp(16px,4.6vw,22px),env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));
+    /* Keep the fixed bar and its entire drawing surface clear of Safari's
+       toolbar sampling edge, including during the spring overshoot. */
+    --bottom:max(22px,calc(env(safe-area-inset-bottom,0px) - 9px));
     position:fixed;z-index:30;bottom:var(--bottom);left:var(--side);right:var(--side);
     display:flex;max-width:448px;height:clamp(54px,14.25vw,70px);margin-inline:auto;padding:4px;
     border-radius:999px;align-items:stretch;box-sizing:border-box;
     touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
     -webkit-text-size-adjust:100%;text-size-adjust:100%;cursor:pointer;
     transform-origin:center;isolation:isolate;
-  }
-  html[data-theme="dark"] #tabbar{
-    --ink:#f5f6f5;--accent-tab:#91f4bf;--fill:26,30,29;
-    --dark-add:.09;--shade:255,255,255;--depth:.14;--rim:rgba(255,255,255,.38);
-    --trace:rgba(255,255,255,.09);--hi:rgba(255,255,255,.27);--shine:rgba(255,255,255,.13);
-    --lift-shade:rgba(0,0,0,.33);--drop:rgba(0,0,0,.35);--glint:rgba(255,255,255,.28);
-    --low:rgba(255,255,255,.065);--wash:rgba(42,79,60,.21);--lens-low:rgba(0,0,0,.25);
   }
   #tabbar .wf-plate,#tabLens {
     position:absolute;pointer-events:none;top:0;left:0;width:100%;height:100%;
@@ -72,24 +92,6 @@
   #tabbar .wf-plate::after{
     content:"";position:absolute;inset:0;opacity:var(--light,0);border-radius:inherit;
     background:radial-gradient(ellipse 24% 105% at var(--focus,50%) 0%,var(--shine),transparent);
-  }
-  #tabLens {
-    width:calc((100% - 8px) / 5);height:calc(100% - 8px);z-index:0;
-    background:rgba(var(--shade),calc(var(--depth) * (1 - var(--light,0))));will-change:transform;
-  }
-  #tabLens::before{
-    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:var(--light,0);
-    background:
-      radial-gradient(ellipse 68% 52% at var(--shine-x,32%) 2%,var(--glint),transparent 85%),
-      radial-gradient(ellipse 60% 44% at calc(100% - var(--shine-x,32%)) 105%,var(--shine),transparent),
-      linear-gradient(145deg,var(--low),transparent 48%,var(--wash)),var(--wash);
-    box-shadow:inset 0 1px 1px var(--rim),inset 0 -1.5px 2.5px var(--lens-low),
-      inset 1.5px 0 3px var(--shine),inset -1.5px 0 3px var(--low),
-      0 2px 3px var(--trace),0 5px 12px var(--lift-shade);
-  }
-  #tabLens::after{
-    opacity:var(--light,0);padding:.95px;
-    background:conic-gradient(from var(--angle,0deg),var(--hi),var(--trace) 13%,var(--low) 20%,var(--rim) 32%,var(--hi) 36%,var(--trace) 53%,var(--low) 61%,var(--rim) 79%,var(--hi));
   }
   #tabbar button{
     position:relative;display:grid;place-items:center;flex:1 1 0;min-width:0;min-height:44px;
@@ -130,3 +132,64 @@
 #tabbar.wf-optics .wf-refraction{display:block;z-index:0}
 #tabbar.wf-optics .wf-edge{display:none}
 #tabbar.wf-refracting .wf-symbol{opacity:0}
+
+/* Desktop: align the six text buttons with the right-hand part of the header. */
+.topbar.wf-desktop{
+  isolation:isolate;transition:box-shadow .35s var(--ease);
+  background:linear-gradient(158deg,var(--low),transparent 40%,transparent 70%,var(--low)),rgba(var(--fill),calc(var(--tint) + var(--dark-add)));
+  -webkit-backdrop-filter:blur(var(--blur)) saturate(155%);
+  backdrop-filter:blur(var(--blur)) saturate(155%);
+  box-shadow:0 4px 18px var(--drop),0 0 0 .55px var(--trace),inset 0 1px 1px var(--rim),inset 0 -1px 1px var(--trace);
+}
+.topbar.wf-desktop:not(.wf-optics){
+  background-color:rgba(var(--fill),calc(var(--plain-tint) + var(--dark-add)));
+  -webkit-backdrop-filter:blur(var(--plain-blur)) saturate(155%);
+  backdrop-filter:blur(var(--plain-blur)) saturate(155%);
+}
+.wf-desktop::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(ellipse 12% 100% at var(--focus,70%) 0%,var(--shine),transparent);
+  opacity:var(--light,0);
+}
+.wf-desktop .brand,.wf-desktop .icon-btn{position:relative;z-index:2}
+#nav{
+  position:relative;align-items:center;gap:0;flex:0 0 clamp(320px,42vw,396px);
+  height:100%;margin-right:17px;touch-action:pan-y pinch-zoom;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+}
+#nav button{
+  position:relative;z-index:2;flex:1 1 0;min-width:0;height:44px;padding:0;
+  display:grid;place-items:center;box-shadow:none;background:none;transform:none;
+  color:var(--ink);font-weight:550;line-height:1.25;transition:color .11s ease;
+}
+#nav button.on{color:var(--accent-tab)}
+#nav .wf-symbol{display:block;pointer-events:none}
+#nav .wf-label{text-shadow:0 0 2px rgba(var(--fill),.9)}
+#nav:active button{cursor:grabbing}
+#nav[data-active="none"] #topLens{visibility:hidden}
+@media(hover:hover){
+  #nav:not(:active) button:not(.on):hover{color:var(--accent-tab)}
+}
+#topLens{
+  position:absolute;left:0;top:0;height:40px;pointer-events:none;
+  transform-origin:center;border-radius:999px;
+  background:color-mix(in srgb,var(--accent-tab) calc(11% * (1 - var(--light,0))),transparent);
+  box-shadow:inset 0 1px 1px var(--glass-inner);
+}
+#topLens::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  -webkit-mask:linear-gradient(white 0 0) content-box,linear-gradient(white 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+}
+.topbar .wf-refraction{display:none;position:absolute;left:0;top:-7px;pointer-events:none;z-index:1}
+.topbar.wf-desktop.wf-optics .wf-refraction{display:block}
+.topbar.wf-refracting #nav .wf-symbol{opacity:0}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .topbar.wf-desktop:not(.wf-optics),.topbar.wf-desktop{background:var(--surface)}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active){
+  .topbar.wf-desktop:not(.wf-optics),.topbar.wf-desktop{background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none}
+  #topLens{outline:1.5px solid var(--accent-tab)}
+  #topLens::after,#topLens::before,.wf-options{display:none}
+  #nav button.on{text-decoration:underline}
+}
