@@ -13,12 +13,9 @@
 
     // The curved rim and the lifted lens have different normals and focal lengths.
     // Compose the two refractions before looking up the page.
-    vec3 sampleGlass(vec2 v, vec2 offset, float blur){
-      vec2 s=vec2(blur)/sceneSize;
-      vec3 rgb=vec3(texture2D(scene,v-offset).r,texture2D(scene,v).g,texture2D(scene,v+offset).b);
-      return .32*rgb+.17*(texture2D(scene,v+s).rgb+texture2D(scene,v-s).rgb+
-                        texture2D(scene,v+vec2(s.x,-s.y)).rgb+texture2D(scene,v+vec2(-s.x,s.y)).rgb);
-    }
+    // Screen-space measurements, in CSS pixels. Preserve an undistorted core.
+    uniform vec2 gleam;
+    uniform float bevel,depth,dispersion;
     void main(){
       vec2 p=(uv-.5)*size;
       vec2 halfBar=size*.5-vec2(sidePad,7.);
@@ -29,61 +26,67 @@
       float mask=1.-smoothstep(.967,1.003,r);
       float l=mask*lift;
       float shoulder=smoothstep(.48,1.,r);
-      vec2 ray=(q*.13+dir*shoulder*(2.+10.*shoulder))*power*lift*step(r,1.);
+      float lensLip=smoothstep(1.-bevel,1.,r);
+      vec2 ray=(q*.112+dir*depth*lensLip*lensLip*10.)*power*l;
       vec2 b=p-ray;
       vec2 k=vec2(sign(b.x)*max(abs(b.x)-halfBar.x+halfBar.y,0.),b.y);
       float d=length(k);
       vec2 n=k/max(d,.001);
       float inside=halfBar.y-d;
-      float plate=smoothstep(-.1,.9,inside);
+      float plate=smoothstep(-.25,.7,inside);
       float f=clamp(d/halfBar.y,0.,1.);
-      float lip=f*f*f;
-      // Rays turn back near the surface. Straight lines roll around both end caps.
-      // Below the normal tint, keep the centre crisp. Concentrate the
-      // reversal of the image near the rim instead of smearing whole lines.
-      float clearAmount=1.-smoothstep(0.,.45,tint);
-      float curveDepth=mix(.065*f+.39*lip*lip+.115*lip,
-                           .045*f+.045*lip+.37*lip*lip*f,clearAmount);
-      vec2 bend=power*n*halfBar.y*curveDepth;
+      float lip=smoothstep(1.-bevel,1.,f);
+      float bendDistance=halfBar.y*depth*(.025*f*f+.365*lip*lip);
+      vec2 bend=power*n*bendDistance;
       vec2 v=.5+((b-bend)*scaleXY+vec2(offsetX,sceneShift))/sceneSize;
-      float spread=mix(1.45-.88*f-.28*l,.26+.10*f,clearAmount);
-      vec3 page=sampleGlass(v,(bend*.024+ray*.075)/sceneSize,spread);
-      float chroma=max(page.r,max(page.g,page.b))-min(page.r,min(page.g,page.b));
-      float clarity=smoothstep(.04,.37,chroma);
-      float edge=smoothstep(.38,1.,f);
-      float baseFilm=mix(.177+.165*edge+.155*clarity,
-                         .235+.064*edge+.107*clarity,clearAmount);
-      float film=plate*baseFilm;
-      film=mix(film,.175+.31*shoulder+.09*clarity+.054*clearAmount,l);
-      film*=min(1.,power*1.7)*(1.19-.99*tint);
-      film=mix(film,.15*film,(1.-mask)*lift*step(r,1.));
-      float light=pow(abs(dot(n,vec2(.62,.785))),4.);
-      float line=max(0.,1.-abs(inside-1.6)*.86);
-      page=mix(page,vec3(1.),line*light*.48);
-      // Keep the fine tab labels distinct from text passing underneath.
-      float tabX=abs(mod(p.x-firstSlot+.5*slot,slot)-.5*slot);
-      float label=(1.-smoothstep(9.,21.,tabX))*(1.-smoothstep(4.,12.,abs(p.y-labelY)));
-      vec3 surface=mix(vec3(.98,.99,.98),vec3(.10,.12,.11),step(.5,normalInk.g));
-      page=mix(page,surface,.38*label*clearAmount);
+      // Independent spectral separation follows the surface normal, not the slider scale.
+      vec2 splitUV=dispersion*(n*lip*lip+dir*lensLip*l)/sceneSize;
+      vec3 rgb=vec3(texture2D(scene,v-splitUV).r,texture2D(scene,v).g,texture2D(scene,v+splitUV).b);
+      vec2 tap=vec2(1.45+1.65*tint)/sceneSize;
+      vec3 a1=texture2D(scene,v+tap).rgb,a2=texture2D(scene,v-tap).rgb;
+      vec3 a3=texture2D(scene,v+vec2(tap.x,-tap.y)).rgb,a4=texture2D(scene,v+vec2(-tap.x,tap.y)).rgb;
+      vec3 nearColor=.25*(a1+a2+a3+a4);
+      const vec3 L=vec3(.2126,.7152,.0722);
+      float detail=smoothstep(.045,.38,dot(abs(rgb-nearColor)+.3*abs(a1-a2)+.3*abs(a3-a4),L));
+      float dark=step(.5,normalInk.g);
+      float lum=dot(nearColor,L);
+      float risk=smoothstep(.10,.78,mix(1.-lum,lum,dark));
+      vec3 surface=mix(vec3(.98,.996,.985),vec3(.075,.108,.094),dark);
+      // Protect the ink locally. Avoid a row of repeated bright patches across the desktop brand.
+      float cell=clamp(floor((p.x-firstSlot)/slot+.5),0.,labelY>1.?4.:5.);
+      vec2 local=vec2(p.x-firstSlot-cell*slot,p.y-labelY);
+      float cover=1.-smoothstep(.43,1.27,length(local/vec2(21.,13.)));
+      if(labelY>1.)cover=max(cover,1.-smoothstep(.45,1.28,length((local+vec2(0.,20.))/vec2(21.,18.))));
+      else if(p.x<firstSlot-slot*.5)cover=(1.-smoothstep(7.,24.,abs(p.y)))*(1.-smoothstep(158.,200.,p.x+halfBar.x));
+      float edge=max(lip,lensLip*l);
+      vec3 page=mix(rgb,nearColor,(.06+.64*tint+.30*detail*cover)*(1.-.62*edge));
+      float protection=cover*(.27+.38*detail+.48*risk);
+      page=mix(page,surface,clamp(.12*tint+protection,0.,.86));
+      float opacity=mix(.33,.055,tint)+(.64+.20*tint)*edge+(.12+.2*l)*l;
+      opacity=max(opacity,cover*(.45+.38*risk+.17*detail));
+      float film=min(.96,opacity)*max(plate,l)*smoothstep(0.,.18,power);
+      // Two opposing glints rotate in response to the touch/mouse position.
+      vec2 key=normalize(vec2(-.57,-.82)+gleam*vec2(.96,.60));
+      float spec=pow(abs(dot(n,key)),7.);
+      float line=1.-smoothstep(.05,1.2,abs(inside-1.2));
+      page=mix(page,vec3(1.),line*(.16+.63*spec));
       vec4 outColor=vec4(page,1.)*film;
-      // A thin meniscus follows the glass surface, even over an empty background.
-      float glint=pow(abs(dot(dir,vec2(.55,.835))),3.);
-      float side=lift*.083*dir.x*dir.x*max(0.,1.-abs(r-.93)*14.);
+      float glint=pow(abs(dot(dir,key)),5.);
+      float side=lift*.12*dir.x*dir.x*max(0.,1.-abs(r-.93)*14.);
       outColor=mix(outColor,vec4(.08,.12,.11,1.),side);
-      float ring=lift*(.055+.30*glint)*max(0.,1.-abs(r-.967)*29.);
+      float ring=lift*(.09+.56*glint)*max(0.,1.-abs(r-.967)*29.);
       outColor=mix(outColor,vec4(1.),ring);
-
       if(lift>0.){
         // Colour belongs to the inside of the moving lens, including fragments
         // of neighbouring symbols. The rim stretches and splits their silhouettes.
-        float rim=smoothstep(.60,1.,r);
+        float rim=smoothstep(1.-bevel,1.,r);
         // Limit vertical refraction on short bars so top and bottom edges
         // don't repeat the tips of icons or the last strokes of a label.
         vec2 curve=dir*vec2(1.,clamp((radius.y-26.)*.05,.18,.62));
-        vec2 warp=q*.132+curve*(.85*shoulder+8.7*rim*rim);
+        vec2 warp=q*.132+curve*(.85*shoulder+7.6*depth*rim*rim);
         warp.x+=drift*2.6*shoulder;
         vec2 t=.5+(p-warp*power*lift)/size;
-        vec2 split=curve*(1.05*rim+.16*shoulder)*lift*power/size;
+        vec2 split=curve*dispersion*(1.2*rim+.11*shoulder)*lift/size;
         float center=texture2D(glyphs,t).a;
         vec3 a=vec3(texture2D(glyphs,t-split).a,center,texture2D(glyphs,t+split).a);
         // Soft dispersion, with full-resolution ink outside the moving boundary.
@@ -214,9 +217,89 @@
       if(visible){bar.classList.remove('wf-refracting','wf-optics');visible=false;dirty=true}
       return false;
     }
+    let cpuPass;
+    // Software refraction for devices without WebGL. Keep the native DOM glyphs.
+    function softRenderer(){
+     const out=canvas.getContext('2d'),pad=sidePad;
+     const abs=Math.abs,min=Math.min,max=Math.max,sqrt=Math.sqrt;
+     const sat=x=>min(1,max(0,x)),smooth=x=>{x=sat(x);return x*x*(3-2*x)};
+     let key='',center=-1e5,src,sh,sw,pixels;
+     bar.append(canvas);
+     bar.dataset.renderer='cpu';
+     return function(width,h,pitch,dx,sx,sy,bx,by,light,selected,tint,power,drift,span,offset,capX,trackCenter,restH,opt={}){
+      const W=width+pad*2,H=h+14,dark=document.documentElement.dataset.theme==='dark',token=[W,H,dark].join('/');
+      const box=bar.getBoundingClientRect();
+      const pos=box.top+box.height/2+scrollY;
+      if(key!==token){
+       key=token;dirty=true;
+       canvas.width=Math.round(W);canvas.height=Math.round(H);
+       canvas.style.width=W+'px';canvas.style.height=H+'px';
+       pixels=out.createImageData(canvas.width,canvas.height);
+      }
+      if(dirty||abs(pos-center)>164){
+       center=Math.round(pos);dirty=false;
+       sw=scene.canvas.width=Math.round(W*1.5);sh=scene.canvas.height=Math.round((H+400)*1.5);
+       scene.setTransform(sw/W,0,0,sh/(H+400),0,0);
+       drawStrip(scene,(document.documentElement.clientWidth-W)/2,center-scrollY-H/2-200,W,H+400);
+       src=scene.getImageData(0,0,sw,sh).data;
+      }
+      const buf=pixels.data;buf.fill(0);
+      const R=h/2,rx=capX*sx,ry=min(restH,span)*sy/2,seg=(span/2-capX)*sx;
+      const P=power/75,T=tint/100,first=trackCenter-pitch*(desktop?2.5:2);
+      const BW=opt.width||.34,D=opt.depth||.95,sep=opt.dispersion||0;
+      const baseX=W/2+offset,baseY=(H+400)/2+pos-center;
+      const step=4*sw,wide=width/2-R;
+      const KX=-.57+(opt.x||0)*.96,KY=-.82+(opt.y||0)*.6,KL=sqrt(KX*KX+KY*KY);
+      const eye=dark?25:250;
+      let k=0;
+      for(let y=0;y<canvas.height;y++){
+       const py=y+.5-H/2;
+       for(let x=0;x<canvas.width;x++,k+=4){
+        const px=x+.5-W/2,q=px-dx;
+        const zx=Math.sign(q)*max(0,abs(q)-seg)/rx,zy=py/ry,r=sqrt(zx*zx+zy*zy);
+        const ml=light*(1-smooth((r-.967)/.036)),nx=zx/max(.001,r),ny=zy/max(.001,r);
+        const ll=smooth((r-1+BW)/BW);
+        const weight=ml,curve=D*ll*ll*10;
+        const rayX=(q*.112+nx*curve)*weight*P,rayY=(py*.112+ny*curve)*weight*P;
+        const u=px-rayX,v=py-rayY,s=Math.sign(u)*max(0,abs(u)-wide);
+        const d=sqrt(s*s+v*v),f=min(1,d/R),plate=smooth(R-d+.15);
+        if(plate+ml<.002)continue;
+        const lip=smooth((f-1+BW)/BW);
+        const turn=D*(.025*f*f+.365*lip*lip);
+        const ax=s/max(.001,d),ay=v/max(.001,d);
+        const X=4*(min(sw-6,max(5,Math.floor((baseX+(u-P*ax*R*turn)*bx)*sw/W)))+sw*min(sh-6,max(5,Math.floor((baseY+(v-P*ay*R*turn)*by)*sh/(H+400)))));
+        const shift=4*(Math.round(1.5*(sep*(ax*lip*lip+nx*ll*ml)))+sw*Math.round(1.5*(sep*(ay*lip*lip+ny*ll*ml))));
+        const size=Math.round(1.5*(1.45+1.65*T));
+        const t1=(step+4)*size,t2=(step-4)*size;
+        const red=src[X-shift],green=src[X+1],blue=src[X+shift+2];
+        const rr=(src[X+t1]+src[X-t1]+src[X+t2]+src[X-t2])*.25;
+        const gg=(src[X+t1+1]+src[X-t1+1]+src[X+t2+1]+src[X-t2+1])*.25;
+        const bb=(src[X+t1+2]+src[X-t1+2]+src[X+t2+2]+src[X-t2+2])*.25;
+        const dist=abs(px-first-Math.round((px-first)/pitch)*pitch),ly=py-(desktop?0:13);
+        let fog,alpha,blur;
+         const lum=(.21*rr+.72*gg+.07*bb)/255,risk=smooth(((dark?lum:1-lum)-.1)/.68);
+         const detail=smooth((abs(gg-green)/255-.045)/.335);
+         let cover=1-smooth((sqrt(dist*dist/441+ly*ly/169)-.43)/.84);
+         if(desktop&&px<first-pitch*.5)cover=(1-smooth((abs(py)-7)/17))*(1-smooth((px+width/2-158)/42));if(!desktop)cover=max(cover,1-smooth((sqrt(dist*dist/441+(ly+20)*(ly+20)/324)-.45)/.83));
+         const edge=max(lip,ll*ml);
+         fog=min(.86,.12*T+cover*(.27+.38*detail+.48*risk));
+         blur=(.06+.64*T+.30*detail*cover)*(1-.62*edge);
+         alpha=min(.96,max(.33-.275*T+(.64+.20*T)*edge+(.12+.2*ml)*ml,cover*(.45+.38*risk+.17*detail)))*max(plate,ml)*smooth(P/.18);
+        const a0=(ax*KX+ay*KY)/KL;
+        const line=max(0,1-abs(R-d-1.3))*(.16+.63*a0**6);
+        const top=1-line,blend=top*(1-fog),floor=255*line+top*fog*eye;
+        buf[k]=floor+blend*(red+(rr-red)*blur);buf[k+1]=floor+blend*(green+(gg-green)*blur);buf[k+2]=floor+blend*(blue+(bb-blue)*blur);buf[k+3]=255*alpha;
+       }
+      }
+      out.putImageData(pixels,0,0);
+      bar.classList.add('wf-optics');visible=true;
+      return false;
+     };
+    }
+
     function init(){
       gl=canvas.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:true});
-      if(!gl)throw Error('WebGL unavailable');
+      if(!gl){cpuPass=softRenderer();return}
       program=gl.createProgram();
       for(const [type,source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
         const sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);
@@ -229,7 +312,7 @@
       gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
       gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
       gl.vertexAttribPointer(attr,2,gl.FLOAT,false,0,0);gl.enableVertexAttribArray(attr);
-      for(const k of 'glyphs scene size centre radius scaleXY sceneSize sceneShift firstSlot sidePad labelY lift power segment slot chosen tint drift offsetX normalInk selectedInk'.split(' '))locations[k]=gl.getUniformLocation(program,k);
+      for(const k of 'glyphs scene size centre radius scaleXY sceneSize sceneShift firstSlot sidePad labelY lift power segment slot chosen tint drift offsetX normalInk selectedInk gleam bevel depth dispersion'.split(' '))locations[k]=gl.getUniformLocation(program,k);
       for(const [i,name] of ['glyphs','scene'].entries()){
         textures[i]=gl.createTexture();gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,textures[i]);
         for(const f of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,f,gl.CLAMP_TO_EDGE);
@@ -252,12 +335,13 @@
       const n=parseInt(cs.getPropertyValue(name).trim().slice(1),16);
       return [(n>>16)/255,((n>>8)&255)/255,(n&255)/255];
     }
-    function render(width,height,pitch,dx,sx,sy,bx,by,light,selected,tint,power,drift,span,offset,capX,trackCenter,restH){
+    function render(width,height,pitch,dx,sx,sy,bx,by,light,selected,tint,power,drift,span,offset,capX,trackCenter,restH,opt){
       if(broken||!power||a11y.matches)return off();
       const raised=light>=.008&&selected>=0;
       if(!raised)light=0;
       try{
-        if(!gl)init();
+        if(!gl&&!cpuPass)init();
+        if(cpuPass)return cpuPass(...arguments);
         const w=width+2*sidePad,h=height+14;
         const first=trackCenter-pitch*(buttons.length-1)/2;
         const theme=document.documentElement.dataset.theme;
@@ -302,6 +386,9 @@
         gl.uniform1f(u.drift,drift);gl.uniform1f(u.offsetX,offset);
         gl.uniform3fv(u.normalInk,ink);gl.uniform3fv(u.selectedInk,accent);
         gl.uniform1f(u.lift,light);gl.uniform1f(u.slot,pitch);gl.uniform1f(u.chosen,selected);
+        gl.uniform2f(u.gleam,opt.x,opt.y);
+        gl.uniform1f(u.bevel,opt.width);gl.uniform1f(u.depth,opt.depth);
+        gl.uniform1f(u.dispersion,opt.dispersion);
         gl.uniform1f(u.tint,tint/100);gl.uniform1f(u.power,power/75);
         gl.drawArrays(gl.TRIANGLES,0,3);
         if(!visible){visible=true;bar.classList.add('wf-optics')}
@@ -360,6 +447,27 @@
     const pos=spring(0),lift=spring(0),bodyLift=spring(0),strain=spring(0),compact=spring(0),glint=spring(0);
     let frame=0,clock=0,width=0,height=0,space=0,pitch=0,span=0,inset=4,wide=false;
     let index=-1,marked=-2,drag=null,target=0,heldUntil=0,collapsed=0,ready=false;
+    const opt={x:0,y:0,width:.34,depth:.95,dispersion:.38};
+    const sunX=spring(0),sunY=spring(0);
+    let sunGoalX=0,sunGoalY=0;
+    function tune(width,depth,dispersion){
+      opt.width=clamp(width,.13,.65);
+      opt.depth=clamp(depth,.15,1.5);
+      opt.dispersion=clamp(dispersion,0,1.5);
+      wake();
+    }
+    function lightAt(e){
+      if(!width||motion.matches||(!drag&&e.pointerType!=='mouse'))return;
+      const r=bar.getBoundingClientRect();
+      sunGoalX=clamp(2*(e.clientX-r.left)/r.width-1,-1,1);
+      sunGoalY=clamp(2*(e.clientY-r.top)/r.height-1,-1,1);
+      wake();
+    }
+    function fadeLight(){sunGoalX=sunGoalY=0;wake()}
+    bar.addEventListener('pointermove',lightAt,{passive:true});
+    bar.addEventListener('pointerleave',()=>{if(!drag)fadeLight()});
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])bar.addEventListener(type,fadeLight);
+    window.addEventListener('blur',fadeLight);
     let glass=45,power=75,demo=false;
     const optics=window.createForestOptics(surface,buttons,wake,desktop);
     function setPower(v){
@@ -377,8 +485,8 @@
       // CSS carries the broad background colours. The sampled layer adds
       // sharp detail without a second unbent copy of the same letters.
       const clear=Math.max(0,1-k/.45);
-      surface.style.setProperty('--blur',(7.5+13*k-4.3*clear).toFixed(1)+'px');
-      surface.style.setProperty('--tint',(.18+.62*k-.06*clear).toFixed(3));
+      surface.style.setProperty('--blur',(1.22+11.63*k+7.65*k*k).toFixed(1)+'px');
+      surface.style.setProperty('--tint',(.07+.73*k).toFixed(3));
       surface.style.setProperty('--plain-blur',(7.5+13*k-6.9*clear).toFixed(1)+'px');
       surface.style.setProperty('--plain-tint',(.18+.62*k+.32*clear*clear).toFixed(3));wake();
     }
@@ -403,6 +511,10 @@
       const sy=1-.026*c+.038*body-.013*n;
       const light=Math.min(1,h*1.16);
       const x=pos.x,mid=end/2;
+      opt.x=clamp(sunX.x+.28*shine,-1,1);opt.y=sunY.x;
+      surface.style.setProperty('--beam-x',(50+opt.x*45).toFixed(1)+'%');
+      surface.style.setProperty('--beam-y',(50+opt.y*50).toFixed(1)+'%');
+      surface.style.setProperty('--beam',Math.min(.86,Math.hypot(opt.x,opt.y)*.72+.16*light).toFixed(2));
       // A little lateral pull, then a soft limit at the screen edges.
       const offset=desktop?0:(1.5*clamp(x-mid,-1,1)+2.2*shine)*body;
       // Fit to the recorded Phone bar. Its rim grows from 159 to 212
@@ -432,9 +544,9 @@
       plate.style.setProperty('--focus',(edge*100).toFixed(1)+'%');
       lens.style.transform='translate3d('+px.toFixed(3)+'px,'+inset+'px,0) scale('+sx.toFixed(4)+','+yScale.toFixed(4)+')';
       lens.style.setProperty('--light',light.toFixed(3));
-      lens.style.setProperty('--shine-x',(34+25*shine).toFixed(1)+'%');
-      lens.style.setProperty('--angle',(-13+30*shine+edge*13).toFixed(1)+'deg');
-      if(optics.render(surfaceWidth,height,pitch,trackCenter+dx,sx,yScale,scale,sy,light,marked,glass,power,shine,span,offset,capX,trackCenter,restH)){
+      lens.style.setProperty('--shine-x',(40+22*shine+21*opt.x).toFixed(1)+'%');
+      lens.style.setProperty('--angle',(-13+30*shine+edge*13+24*opt.x+25*opt.y).toFixed(1)+'deg');
+      if(optics.render(surfaceWidth,height,pitch,trackCenter+dx,sx,yScale,scale,sy,light,marked,glass,power,shine,span,offset,capX,trackCenter,restH,opt)){
         icons.forEach(icon=>{if(icon.style.transform!=='none')icon.style.transform='none'});
         return;
       }
@@ -456,7 +568,7 @@
       const follow=drag&&drag.moving;
       const goal=up?0:collapsed;
       if(motion.matches){
-        reset(pos,target);reset(lift,0);reset(bodyLift,0);reset(strain,0);reset(compact,goal);reset(glint,0);
+        reset(sunX,0);reset(sunY,0);reset(pos,target);reset(lift,0);reset(bodyLift,0);reset(strain,0);reset(compact,goal);reset(glint,0);
       }else{
         // Short substeps keep the damping consistent on 60 Hz and 120 Hz screens.
         while(dt>0){
@@ -467,10 +579,11 @@
           step(compact,goal,20,.88,t);
           const speed=clamp((Math.abs(pos.v)-1.65)/13,0,1);
           step(strain,speed*up,32,.46,t);
+          step(sunX,sunGoalX,26,.82,t);step(sunY,sunGoalY,26,.82,t);
           step(glint,clamp(pos.v/11+(drag?drag.bias:0),-1,1),24,.74,t);
         }
       }
-      const done=close(pos,target)&&close(lift,up)&&close(bodyLift,up)&&close(strain,0)&&close(compact,goal)&&close(glint,drag?drag.bias:0);
+      const done=close(sunX,sunGoalX)&&close(sunY,sunGoalY)&&close(pos,target)&&close(lift,up)&&close(bodyLift,up)&&close(strain,0)&&close(compact,goal)&&close(glint,drag?drag.bias:0);
       if(done){
         reset(pos,target);reset(lift,up);reset(bodyLift,up);reset(strain,0);reset(compact,goal);
       }
@@ -542,6 +655,7 @@
       const i=buttons.indexOf(b),r=b.getBoundingClientRect();
       const bias=clamp((e.clientX-r.left)/r.width-.5,-.5,.5);
       drag={id:e.pointerId,x:e.clientX,y:e.clientY,i,moving:false,bias,offset:bias};
+      lightAt(e);
       try{bar.setPointerCapture(e.pointerId)}catch(_){}
       if(index<0)reset(pos,i);
       target=i;mark(i);heldUntil=0;wake();
@@ -613,6 +727,6 @@
     }
     motion.addEventListener('change',()=>{cancel();wake()});
     measure();scroll();
-    return {sync,setTint,setPower,preview};
+    return {sync,setTint,setPower,preview,tune};
   };
 })();

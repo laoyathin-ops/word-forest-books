@@ -21,6 +21,20 @@
   // 顶栏左侧导航（桌面端显示）用完整列表，含设置
   var TOPNAV = NAV.concat([{ h: '#/settings', t: '设置', i: 'settings' }]);
   var mobileNav, desktopNav;
+  var glassOptions = [
+    { key:'glassBevel', label:'边缘宽度', min:13, max:65, initial:34 },
+    { key:'glassDepth', label:'边缘深度', min:15, max:150, initial:95 },
+    { key:'glassDispersion', label:'色散强度', min:0, max:150, initial:38 }
+  ];
+  function opticValue(option) {
+    var n = S.settings[option.key];
+    return Number.isFinite(n) ? Math.min(option.max, Math.max(option.min, n)) : option.initial;
+  }
+  function tuneGlass() {
+    var values = glassOptions.map(function(option){ return opticValue(option) / 100; });
+    mobileNav.tune.apply(null, values);
+    desktopNav.tune.apply(null, values);
+  }
   function setGlass(method, value) {
     mobileNav[method](value);
     desktopNav[method](value);
@@ -698,6 +712,7 @@
   function renderNav() {
     var cur = route().name === 'book' ? 'books' : route().name;
     var selected = TOPNAV.findIndex(function(n){return n.h === '#/' + cur;});
+    tuneGlass();
     setGlass('setTint', S.settings.glassTint);
     setGlass('setPower', S.settings.glassPower);
     desktopNav.sync(selected);
@@ -713,8 +728,36 @@
       '<div class="wf-scale"><span>通透</span><button type="button" id="wfDefault">恢复默认</button><span>浓郁</span></div></div>'+ 
      '<div class="wf-options"><label for="wfPower">导航栏与透镜折射<output id="wfPowerValue" for="wfPower">'+power+'%</output></label>'+
      '<input id="wfPower" type="range" min="0" max="100" value="'+power+'">'+
-     '<div class="wf-scale"><span>关闭</span><button type="button" id="wfResetPower">恢复默认</button><span>强</span></div></div>';
+     '<div class="wf-scale"><span>关闭</span><button type="button" id="wfResetPower">恢复默认</button><span>强</span></div></div>'+
+     '<details class="wf-optics-settings"><summary>玻璃光学参数</summary>'+
+     glassOptions.map(function(option){
+       var k=option.key, value=opticValue(option);
+       return '<div class="wf-options"><label for="'+k+'">'+option.label+
+         '<output id="'+k+'Value" for="'+k+'">'+value+'%</output></label>'+
+         '<input type="range" id="'+k+'" min="'+option.min+'" max="'+option.max+'" value="'+value+'"></div>';
+     }).join('')+
+     '<div class="wf-scale"><button type="button" id="wfResetOptics">恢复光学参数默认值</button></div></details>';
   }
+  function updateOptics(e){
+    var option = glassOptions.find(function(o){ return o.key === e.target.id; });
+    if (!option) return;
+    S.settings[option.key]=Number(e.target.value);
+    document.getElementById(option.key+'Value').textContent=opticValue(option)+'%';
+    tuneGlass();
+    if(e.type==='change') save();
+  }
+  document.addEventListener('input',updateOptics);
+  document.addEventListener('change',updateOptics);
+  document.addEventListener('click',function(e){
+    if(e.target.id!=='wfResetOptics') return;
+    glassOptions.forEach(function(option){
+      S.settings[option.key]=option.initial;
+      document.getElementById(option.key).value=option.initial;
+      document.getElementById(option.key+'Value').textContent=option.initial+'%';
+    });
+    tuneGlass();
+    save();
+  });
   function changePower(v){
     S.settings.glassPower=Number(v);setGlass('setPower', v);
     var slider=document.getElementById('wfPower');
