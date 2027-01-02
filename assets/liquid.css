@@ -148,9 +148,17 @@ html[data-theme="dark"] :is(#tabbar,.wf-desktop){
   backdrop-filter:blur(var(--plain-blur)) saturate(155%);
 }
 .wf-desktop::before{
-  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
-  background:radial-gradient(ellipse 12% 100% at var(--focus,70%) 0%,var(--shine),transparent);
-  opacity:var(--light,0);
+  content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;
+  background:
+    radial-gradient(ellipse 88px 3px at var(--beam-x,50%) 1px,var(--rim),transparent),
+    radial-gradient(ellipse 74px 3px at var(--beam-x,50%) 100%,var(--glint),transparent),
+    radial-gradient(ellipse 96px 47px at var(--beam-x,50%) var(--beam-y,50%),var(--hi),transparent 97%),
+    radial-gradient(ellipse 124px 70px at var(--beam-x,50%) var(--beam-y,50%),rgba(81,200,162,.26),transparent);
+  opacity:var(--beam,0);
+  transition:opacity .12s ease-out;
+}
+@media(prefers-reduced-motion:reduce),(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active){
+  .wf-desktop::before{display:none}
 }
 .wf-desktop .brand,.wf-desktop .icon-btn{position:relative;z-index:2}
 #nav{
@@ -195,7 +203,7 @@ html[data-theme="dark"] :is(#tabbar,.wf-desktop){
   #nav button.on{text-decoration:underline}
 }
 
-#tabbar.wf-optics .wf-plate::after,.topbar.wf-desktop.wf-optics::before{
+#tabbar.wf-optics .wf-plate::after{
   opacity:var(--beam,0);
   background:radial-gradient(ellipse 22% 70% at var(--beam-x,50%) var(--beam-y,0%),var(--shine),transparent 96%);
 }

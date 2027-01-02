@@ -430,6 +430,55 @@
   }
   function reset(s,value){s.x=value;s.v=0}
   function close(s,destination){return Math.abs(s.x-destination)<.0006 && Math.abs(s.v)<.014}
+  // The desktop highlight belongs to the whole capsule. Keep it independent
+  // of lens velocity and avoid redrawing the WebGL/CPU scene on every hover.
+  function followHeader(surface, motion){
+    let point=null, pending=0, visible=false;
+    function hide(){
+      if(visible)surface.style.setProperty('--beam','0');
+      visible=false;
+    }
+    function clear(){
+      point=null;
+      hide();
+    }
+    function draw(){
+      pending=0;
+      if(!point||motion.matches||!surface.classList.contains('wf-desktop'))return hide();
+      const rect=surface.getBoundingClientRect();
+      if(!rect.width||!rect.height)return hide();
+      const x=point.x-rect.left,y=point.y-rect.top,r=rect.height/2;
+      const nearest=clamp(x,r,rect.width-r);
+      const distance=Math.max(0,Math.hypot(x-nearest,y-r)-r);
+      if(distance>=72)return hide();
+      const t=1-distance/72;
+      // ::before covers the border box. Percentage coordinates also work
+      // while the bar is scaling on press or release.
+      surface.style.setProperty('--beam-x',(100*clamp(x/rect.width,0,1)).toFixed(3)+'%');
+      surface.style.setProperty('--beam-y',(100*clamp(y/rect.height,0,1)).toFixed(3)+'%');
+      surface.style.setProperty('--beam',(t*t*(3-2*t)).toFixed(3));
+      visible=true;
+    }
+    function queue(){
+      if(point&&!pending)pending=requestAnimationFrame(draw);
+    }
+    function locate(e){
+      if(e.pointerType!=='mouse'||motion.matches)return clear();
+      point={x:e.clientX,y:e.clientY};
+      queue();
+    }
+    for(const type of ['pointerdown','pointermove','pointerup']){
+      window.addEventListener(type,locate,{passive:true,capture:true});
+    }
+    window.addEventListener('pointerout',e=>{if(!e.relatedTarget)clear()});
+    window.addEventListener('pointercancel',clear);
+    window.addEventListener('blur',clear);
+    window.addEventListener('scroll',queue,{passive:true});
+    window.addEventListener('resize',queue,{passive:true});
+    document.addEventListener('visibilitychange',clear);
+    motion.addEventListener('change',clear);
+    return queue;
+  }
   window.mountForestBar=function(bar,items,navigate,surface=bar){
     // The desktop rail occupies the right side of a wider sticky glass surface.
     const desktop=surface!==bar;
@@ -444,6 +493,7 @@
     const lens=bar.querySelector(desktop?'#topLens':'#tabLens'),plate=desktop?surface:bar.querySelector('.wf-plate');
     let surfaceWidth=0,trackCenter=0;
     const end=buttons.length-1, motion=matchMedia('(prefers-reduced-motion: reduce)');
+    const refreshHeader=desktop?followHeader(surface,motion):null;
     const pos=spring(0),lift=spring(0),bodyLift=spring(0),strain=spring(0),compact=spring(0),glint=spring(0);
     let frame=0,clock=0,width=0,height=0,space=0,pitch=0,span=0,inset=4,wide=false;
     let index=-1,marked=-2,drag=null,target=0,heldUntil=0,collapsed=0,ready=false;
@@ -457,13 +507,13 @@
       wake();
     }
     function lightAt(e){
-      if(!width||motion.matches||(!drag&&e.pointerType!=='mouse'))return;
-      const r=bar.getBoundingClientRect();
+      if(!width||motion.matches||(!drag&&(desktop||e.pointerType!=='mouse')))return;
+      const r=surface.getBoundingClientRect();
       sunGoalX=clamp(2*(e.clientX-r.left)/r.width-1,-1,1);
       sunGoalY=clamp(2*(e.clientY-r.top)/r.height-1,-1,1);
       wake();
     }
-    function fadeLight(){sunGoalX=sunGoalY=0;wake()}
+    function fadeLight(){if(!sunGoalX&&!sunGoalY)return;sunGoalX=sunGoalY=0;wake()}
     bar.addEventListener('pointermove',lightAt,{passive:true});
     bar.addEventListener('pointerleave',()=>{if(!drag)fadeLight()});
     for(const type of ['pointerup','pointercancel','lostpointercapture'])bar.addEventListener(type,fadeLight);
@@ -512,9 +562,11 @@
       const light=Math.min(1,h*1.16);
       const x=pos.x,mid=end/2;
       opt.x=clamp(sunX.x+.28*shine,-1,1);opt.y=sunY.x;
-      surface.style.setProperty('--beam-x',(50+opt.x*45).toFixed(1)+'%');
-      surface.style.setProperty('--beam-y',(50+opt.y*50).toFixed(1)+'%');
-      surface.style.setProperty('--beam',Math.min(.86,Math.hypot(opt.x,opt.y)*.72+.16*light).toFixed(2));
+      if(!desktop){
+        surface.style.setProperty('--beam-x',(50+opt.x*45).toFixed(1)+'%');
+        surface.style.setProperty('--beam-y',(50+opt.y*50).toFixed(1)+'%');
+        surface.style.setProperty('--beam',Math.min(.86,Math.hypot(opt.x,opt.y)*.72+.16*light).toFixed(2));
+      }
       // A little lateral pull, then a soft limit at the screen edges.
       const offset=desktop?0:(1.5*clamp(x-mid,-1,1)+2.2*shine)*body;
       // Fit to the recorded Phone bar. Its rim grows from 159 to 212
@@ -622,7 +674,10 @@
         reset(glint,0);reset(compact,collapsed);heldUntil=0;
       }
       width=w;height=hh;
-      if(desktop)surface.classList.toggle('wf-desktop',!!width);
+      if(desktop){
+        surface.classList.toggle('wf-desktop',!!width);
+        refreshHeader();
+      }
       if(!width){
         optics.off();if(frame)cancelAnimationFrame(frame);frame=clock=0;
         if(desktop)surface.style.removeProperty('transform');
